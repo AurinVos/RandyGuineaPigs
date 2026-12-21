@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Randy, with biology</title>
+<meta name="claude:search" content="An animated cartoon replay of a guinea pig breeding simulation built on published biology. Watch 100 females over 28 days, see who is in heat, and follow short field notes with links to the studies on scent, cycles, mating plugs and rest. Pink page, green lawn, day counter. A sequel to Randy's night out.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@400;600;800&display=swap">
+<style>/*STYLE*/
+#cap{background:#fff;color:var(--ink);min-height:118px;align-items:flex-start;padding:14px 18px;border-bottom:2px solid var(--pink)}
+#cap p{max-width:86ch;line-height:1.42}#cap a{font-weight:600;white-space:nowrap}
+#prog{height:8px;background:#4a2b3a}#prog i{display:block;height:100%;width:0;background:var(--carrot)}
+#key{position:absolute;right:10px;top:10px;background:#fff;border-radius:8px;padding:5px 10px;font-size:14px;font-weight:600;display:flex;gap:7px;align-items:center}
+#key2{position:absolute;right:10px;bottom:10px;background:#fff;border-radius:8px;padding:5px 10px;font-size:14px;font-weight:600}
+#key i{width:13px;height:13px;border-radius:50%;background:#ff5d8f;box-shadow:0 0 0 4px rgba(255,93,143,.35)}
+@media(max-width:640px){#cap{min-height:190px}#key,#key2{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Randy, with biology</h1>
+<p class="lede">The same guinea pig in the same enclosure, but this time the females are receptive for about eight hours every sixteen days. This replays a simulated four-week stay.</p>
+<div id="hud">
+ <div><b id="h1">Day 1</b><span id="hr">00:00</span></div>
+ <div><b id="h2">0</b><span>females in heat right now</span></div>
+ <div><b id="h3">0</b><span>litters on the way</span></div>
+ <div><b id="h4">Sniffing</b><span>what Randy is doing</span></div>
+</div>
+<div id="prog"><i id="pg"></i></div>
+<div id="stage">
+ <canvas id="c" role="img" aria-label="Cartoon guinea pigs on a lawn. The notes below describe what is happening."></canvas>
+ <div id="key"><i></i>in heat</div><div id="key2">Large: expecting (not to scale)</div>
+ <div class="say" id="r"></div><div class="say" id="s"></div>
+ <div id="end" hidden><div id="card"></div></div>
+</div>
+<div id="cap" aria-live="polite"><p id="cp"></p></div>
+<div id="bar">
+ <button id="go" class="go">Start the four weeks</button>
+ <button id="next" hidden>Next note</button>
+ <span class="gap"></span>
+ <button id="skip" hidden>Skip to the end</button>
+ <button id="snd" aria-pressed="true">Squeaks on</button>
+</div>
+<footer>Every heat, mating and pregnancy here comes from the simulation. Some of its numbers are measured and some are assumed: how fast Randy tires is the biggest guess. Studies found through PubMed and mostly read as abstracts.</footer>
+</main>
+<script>
+{ /* The stays are simulated in randy/biology.py. This page only acts them out. */
+const DATA=/*DATA*/,$=i=>document.getElementById(i),TAU=Math.PI*2;
+if(window.RANDY_EMBED)document.body.classList.add('embed');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+const N=DATA.n,END=DATA.days*24,NAMES='Margaret Brenda Susan Pauline Maureen Doreen Sheila Barbara Janet Linda Carol Gillian Beryl Mavis Glenda Hilary Deborah Yvonne Patricia Wendy Joan Marjorie Eileen Norma Lorraine Bernadette Geraldine Philippa Rosemary Dolores Agnes Edith Winifred Gwendolyn Muriel Phyllis Constance Mildred Ethel Olive'.split(' ');
+let sows=[],W=0,H=0,D=1,phase='idle',size=60,top0=0,beat=null,fx=[],T=0,run=0,S=null,mi=0,litters=0,wait=0,call=0,real=0,seen=new Set(),status='Sniffing',ready=[],hudT=0,prev=0,SPEED=1,busy=null;
+const cam={x:0,y:0,z:1},R={x:-90,y:0,tx:-90,ty:0,face:1,hop:0,down:false};
+const cv=$('c'),g=cv.getContext('2d'),bg=document.createElement('canvas'),st=$('stage');
+/*ENGINE*/
+const purr=()=>{for(let i=0;i<9;i++)tone(95,80,i*.075,.06,.09,'sawtooth')};
+
+/* ---------- field notes: r = Randy, s = the female, n = the note, src = [name, link] ---------- */
+const doi=x=>'https://doi.org/'+x;
+const NOTES={
+ arrive:{n:()=>`Midnight, day 1. Of the ${N} females here, ${ready.length===1?'one is':ready.length+' are'} in heat. Nobody has told Randy how this works, so he starts with whoever is nearest.`,dur:4.6,wide:1},
+ closed:{r:"Hello. I'm Randy.",s:"I'm closed.",n:()=>'She means it literally. Between heats, a membrane seals the vagina shut. It opens for a few days around each heat, about every 16 days.',src:['Time mating guinea pigs, 2021',doi('10.3390/mps4030058')],dur:6.4},
+ nose:{r:"*sniff* *sniff* *sniff*",s:"That's my dinner, Randy. My eyes are up here.",n:()=>"He isn't being rude. Some of the signals in guinea pig urine barely evaporate, so he has to get close enough to touch. Dye in the urine turned up in the vomeronasal organ, not the ordinary smelling part of the nose.",src:['Wysocki et al. 1980',doi('10.1126/science.7352288')],dur:7.4},
+ heat:{r:"Rrrrrrrrrrrrr.",s:w=>`Finally. You've got until about ${clock(w)}.`,rumba:1,n:()=>'The sway and the purr are a real courtship display. It is really called the rumba. She is receptive for about 8 hours, and roughly two heats in three begin at night.',src:['Young et al. 1935','https://scilit.net/publications/7e3012f4b3fbbd9fcbbc8a28a9387e86'],dur:7},
+ plug:{r:"Hello again. I'm Ran—",s:"You locked it, Randy. YOU locked it.",n:()=>'Mating can leave a plug, which in guinea pig experiments blocked sperm from later matings. So going back is pointless. In act one he went back to each female about fifty times.',src:['Martan & Shepherd 1976',doi('10.1002/jez.1401960108')],dur:7},
+ day:{n:()=>`End of day 1. Litters started: ${litters}. One newspaper said the whole brood came from a single night. Even a Randy who never tired and never missed anyone would average only about ${DATA.ceiling}, because hardly anyone was in heat.`,src:['Coventry Telegraph, 2014','https://www.coventrytelegraph.net/news/coventry-news/randy-rodent-becomes-dad---7633588'],dur:7,wide:1},
+ miss:{r:"Did it work?",s:"No. See you in sixteen days.",n:()=>'In act one, a failed visit cost him a minute. Here it costs a whole cycle.',dur:5},
+ knows:{r:w=>`Hello, ${w.name}.`,s:"You KNOW my name?",n:()=>"A correction to act one. In a small study, males sniffed less each time they met the same female, then perked up for a new one. That suggests they can tell females apart.",src:['Cohn et al. 2004',doi('10.1590/s0100-879x2004000600010')],dur:6.4},
+ pretend:{r:"...",s:"So all those other times, you were PRETENDING?",n:()=>'The same bored males kept up the rumba throughout. Standards are standards.',src:['Cohn et al. 2004',doi('10.1590/s0100-879x2004000600010')],dur:4.4},
+ forgets:{r:"Hello. I'm Randy.",s:"It's been three hours.",n:()=>"In his defence: when a female's scent was three hours old, males showed no sign of recognising it as hers. He isn't rude. The name badge expires.",src:['Wellington et al. 1983',doi('10.1007/BF00988041')],dur:7},
+ sleep:{s:"TONIGHT? You're tired TONIGHT?",down:1,n:()=>'The pause after each mating gets longer, and full recovery takes days. Meanwhile somebody is in heat and he is asleep. This, not the females, turns out to be what limits him.',src:['Young & Grunt 1951',doi('10.1037/h0055063')],dur:7},
+ clock:{r:"Hello. I'm Randy.",s:"You're EARLY. No. Hang on. I'M early.",n:()=>'The smell of male urine can bring the next heat forward by shortening the closed phase. He has been speeding up the calendar simply by being near it.',src:['Jesel & Aron 1976',doi('10.1159/000122474')],dur:6.6},
+ step:{r:"Is everybody ready?",s:"We don't do it as a GROUP, Randy.",n:()=>'Researchers tried to get a guinea pig herd to come into heat together. The title of the paper begins “Failure to obtain”.',src:['Harned & Casida 1972','https://pubmed.ncbi.nlm.nih.gov/5062825/'],dur:6}};
+
+/* ---------- acting it out ---------- */
+function note(k,who){
+ if(seen.has(k))return false;seen.add(k);const d=NOTES[k];beat={...d,k,who,at:who,stay:false,t:0,shown:!d.s,r:typeof d.r==='function'?d.r(who):d.r,s:typeof d.s==='function'?d.s(who):d.s};
+ if(who){go(who);if(d.down)R.down=false}
+ $('r').textContent=beat.r||'';$('s').textContent=beat.s||'';if(who&&d.s){const m=document.createElement('small');m.textContent=who.name;$('s').prepend(m)}
+ $('r').className='say'+(beat.r?' on':'');$('s').className='say';write(d.n(),d.src);wait=2.6;if(beat.r)(d.rumba?purr:()=>wheek(.8))();$('next').hidden=false;return true}
+function write(text,src){const p=$('cp');p.textContent=text;if(src){p.append(' ');const a=document.createElement('a');a.href=src[1];a.target='_blank';a.rel='noopener';a.textContent=src[0];p.append(a)}}
+function clock(w){const i=sows.indexOf(w),e=S.heats.find(h=>h[0]===i&&h[1]<=T&&h[2]>T),h=Math.round(e?e[2]:T)%24;return h===0?'midnight':h===12?'noon':`${'one two three four five six seven eight nine ten eleven'.split(' ')[h%12-1]} o'clock`}
+function done(){const k=beat.k,w=beat.who;beat=null;$('r').className=$('s').className='say';$('next').hidden=true;if(k==='closed')wait=.4;if(k==='knows')wait=0;return[k,w]}
+function go(s){R.face=s.x>=R.x?1:-1;R.tx=s.x-R.face*size*.98;R.ty=s.y+size*.05;if(R.tx<size*.4){R.face=-1;R.tx=s.x+size*.98}if(R.tx>W-size*.4){R.face=1;R.tx=s.x-size*.98}}
+function reset(){
+ S=DATA.stays[run%DATA.stays.length];const names=[...NAMES].sort(()=>Math.random()-.5);
+ sows=Array.from({length:N},(_,i)=>({name:names[i%names.length],coat:rnd(COATS.length),acc:pick(ACC),mood:Math.random()<.4?'flat':'open',preg:false,hot:false,shut:0,blink:Math.random()*6,jx:Math.random()*2-1,jy:Math.random()*2-1,x:0,y:0,b:Math.random()*TAU}));
+ S.heats.forEach(h=>h[3]=false);T=mi=litters=wait=call=real=0;seen=new Set();fx=[];beat=null;busy=null;R.down=false;R.x=R.tx=-90;status='Sniffing';cache.clear();layout();R.y=R.ty=H*.55;look();
+ $('end').hidden=true;$('r').className=$('s').className='say'}
+function look(){for(const s of sows)s.hot=false;ready=[];for(const h of S.heats){if(h[1]>T)break;if(h[2]>T&&!h[3]){const s=sows[h[0]];if(!s.preg&&!s.hot){s.hot=true;ready.push(s)}}}}
+const resting=()=>mi>0&&T<S.matings[mi-1][3];
+function mate(){const[t,w,took]=S.matings[mi++],s=sows[w];for(const h of S.heats)if(h[0]===w&&h[1]<=t&&h[2]>t)h[3]=true;
+ if(took){s.preg=true;s.mood='flat';litters++}go(s);R.x=R.tx;R.y=R.ty;for(let i=0;i<(took?3:1);i++)fx.push({x:s.x+(i-1)*size*.2,y:s.y-size*.4,t:-i*.12,win:took});wheek(took?1.4:.7);look();return{s,took}}
+function quiet(){return sows.filter(s=>!s.hot&&!s.preg)}
+function step(dt){
+ for(const s of sows){s.blink-=dt;if(s.blink<0){s.blink=2+Math.random()*7;s.shut=.14}s.shut-=dt}
+ fx.forEach(f=>{f.t+=dt;if(f.t>0)f.y-=26*dt});fx=fx.filter(f=>f.t<.9);
+ let tz=1,tx=W/2,ty=H/2;
+ if(beat){beat.t+=dt;if(beat.who){tz=W<500?1.9:2.5;if(N>200)tz*=1.3;tx=(beat.who.x+R.tx)/2;if(beat.down&&beat.t>.7)R.down=true;ty=beat.who.y}
+  if(!beat.shown&&beat.t>(beat.down?1.5:beat.r?1:.3)){beat.shown=true;$('s').className='say on';wheek(1.1)}
+  if(beat.t>beat.dur){const[k,w]=done();if(k==='knows')note('pretend',w)}}
+ else if(phase==='run'){
+  real+=dt;wait-=dt;const pace=END/46,v=Math.min(pace,1.6*Math.pow(1.22,real))*dt;let to=T+v;
+  if(!seen.has('arrive')){note('arrive');return}
+  if(!seen.has('closed')&&wait<0){R.y=H*.55;const q=quiet();if(q.length){note('closed',pick(q));return}seen.add('closed')}
+  if(!seen.has('closed'))to=T;
+  if(DATA.days>1&&T<24&&to>=24&&!(mi<S.matings.length&&S.matings[mi][0]<=24)){T=24;look();note('day');return}
+  if(busy){const b=busy;busy=null;if(b.kind==='mate'){const m=mate();if(m.took?note('plug',m.s):note('miss',m.s))return;}}
+  else if(mi<S.matings.length&&S.matings[mi][0]<=to){T=S.matings[mi][0];look();const s=sows[S.matings[mi][1]];R.down=false;status='Courting';
+   if(!seen.has('heat')){busy={kind:'mate'};note('heat',s)}else{const m=mate();if(!m.took&&wait<0)note('miss',m.s);else if(m.took&&wait<0)note('plug',m.s)}}
+  else{
+   T=Math.min(to,END);look();const rest=resting();status=rest?'Resting':ready.length?'On the scent':'Sniffing';R.down=rest&&S.matings[mi-1][3]-T>1;
+   call-=dt;if(!rest&&call<0){call=.24;go(ready.length&&Math.random()<.5?pick(ready):pick(sows))}
+   if(T>=END)return finish();
+   if(wait<0){const q=quiet(),day=T/24;
+    if(!seen.has('nose')&&q.length&&!rest)note('nose',pick(q));
+    else if(day>2&&rest&&ready.length&&S.matings[mi-1][3]-T>3&&!seen.has('sleep'))note('sleep',ready[0]);
+    else if(day>4&&!rest&&!seen.has('knows'))note('knows',pick(sows));
+    else if(day>6&&!rest&&seen.has('pretend')&&!seen.has('forgets'))note('forgets',pick(sows));
+    else if(day>10&&ready.length&&!rest&&!seen.has('clock'))note('clock',ready[0]);
+    else if(day>14&&!rest&&q.length&&!seen.has('step'))note('step',pick(q))}
+  }
+ }
+ const e=1-Math.exp(-dt*11),z=1-Math.exp(-dt*5);R.x+=(R.tx-R.x)*e;R.y+=(R.ty-R.y)*e;R.hop+=dt*(Math.hypot(R.tx-R.x,R.ty-R.y)>3?16:3);
+ if(calm)tz=Math.min(tz,1.6);const hw=W/2/tz,hh=H/2/tz;tx=Math.min(W-hw,Math.max(hw,tx));ty=Math.min(H-hh,Math.max(hh,ty));cam.x+=(tx-cam.x)*z;cam.y+=(ty-cam.y)*z;cam.z+=(tz-cam.z)*z}
+function finish(){
+ phase='done';status='Discovered';R.down=true;hud();$('skip').hidden=$('next').hidden=true;const c=$('card'),el=(t,x,p=c)=>{const n=document.createElement(t);n.textContent=x;p.append(n);return n};c.textContent='';
+ let lost=0;const at={};S.matings.forEach(m=>{if(m[2])at[m[1]]=m[0]});S.heats.forEach(h=>{if(!h[3]&&!(at[h[0]]<h[1]))lost++});
+ el('h2',`${litters} litters in ${DATA.days===1?'one day':DATA.days+' days'}, ${S.pups} pups`);const dl=el('dl',''),row=(a,b)=>{el('dt',a,dl);el('dd',b,dl)};
+ row(S.matings.length,DATA.days===28?'matings in four weeks. In act one he did that many in about an hour':'matings in the whole stay');
+ row(lost,'heats he missed, mostly because he was resting');
+ if(DATA.days===28&&N===100)row('~180','pups in the August 2014 press: 100 born and about 80 more expected');
+ const q=el('blockquote','★★★☆☆ “Remembered my name for nearly three hours.” ');el('b',pick(sows).name,q);
+ const r=el('div','');r.className='row';const b=el('button','Run a different stay',r);b.className='go';b.id='re';b.onclick=()=>{run++;begin()};
+ $('end').hidden=false;write('Randy has been found asleep in the straw. The females have asked for a lock on the outside.')}
+function hud(){const h=Math.min(T,END-.01);$('h1').textContent='Day '+(Math.floor(h/24)+1);$('hr').textContent=String(Math.floor(h%24)).padStart(2,'0')+':00';$('h2').textContent=ready.length;$('h3').textContent=litters;$('h4').textContent=beat&&beat.down?'Resting':status;$('pg').style.width=T/END*100+'%'}
+function begin(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}reset();phase='run';$('go').hidden=true;$('skip').hidden=false;R.tx=W*.12;wheek()}
+function wisps(s,now,k){const p=calm?0:now/420;g.lineCap='round';for(let i=-1;i<2;i++){g.strokeStyle='rgba(255,93,143,.95)';g.lineWidth=k*4.5;g.beginPath();for(let j=0;j<=10;j++){const y=s.y-size*.36-j*size*.05,x=s.x+i*size*.17+Math.sin(j*.75+p+i)*size*.045;j?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}}
+function draw(now){
+ const z=cam.z,s0=D*z;g.setTransform(1,0,0,1,0,0);g.fillStyle='#6fb84f';g.fillRect(0,0,cv.width,cv.height);g.setTransform(s0,0,0,s0,(W/2-cam.x*z)*D,(H/2-cam.y*z)*D);g.drawImage(bg,0,0,W,H);
+ board(g,W*.05,Math.min(W*.3,200),'PLEASE DO NOT','RANDY');
+ const k=size/140,q=N>200?1.22:1.12,near=beat&&beat.who;
+ const rand=()=>{const hop=calm||R.down?0:Math.abs(Math.sin(R.hop))*size*.09,sway=beat&&beat.rumba&&!calm?Math.sin(now/130)*.13:0;g.save();g.translate(R.x,R.y-hop);g.rotate(sway);g.scale(k*1.38*R.face,k*1.38);if(R.down){g.rotate(Math.PI);g.translate(0,-10)}
+  pig(g,{coat:1,randy:true,stage:T<48?0:T<240?1:2,tired:T>240,clip:false,mood:R.down?'shut':'open',acc:'none'});g.restore();
+  if(R.down){g.fillStyle='#fff';g.strokeStyle='#2b1420';g.lineWidth=size*.03;g.font=`800 ${size*.3}px Figtree,sans-serif`;g.textAlign='center';for(let i=0;i<2;i++){const a=calm?0:Math.sin(now/300+i)*size*.04;g.strokeText('z',R.x+size*(.5+i*.2),R.y-size*(.35+i*.2)+a);g.fillText('z',R.x+size*(.5+i*.2),R.y-size*(.35+i*.2)+a)}}};
+ let drawn=false;
+ for(const s of sows){if(s===near)continue;if(!drawn&&!near&&R.y<s.y){rand();drawn=true}
+  if(s.hot){g.fillStyle='rgba(255,120,165,.85)';g.beginPath();g.ellipse(s.x,s.y+size*.08,size*.62,size*.4,0,0,TAU);g.fill()}
+  const by=calm?0:Math.sin(now/500+s.b)*size*.012,f=s.jx>0?1:-1,im=sprite(spec(s),f);g.save();g.translate(s.x,s.y+by);g.scale(f,1);g.drawImage(im,-80*k*q,-90*k*q,170*k*q,140*k*q);g.restore();if(s.hot)wisps(s,now,k)}
+ if(near){const a=Math.min(1,beat.t*4);g.fillStyle=`rgba(43,20,32,${.5*a})`;g.fillRect(0,0,W,H);const s=near,f=R.x>s.x?1:-1;
+  g.fillStyle=`rgba(255,236,170,${.34*a})`;g.beginPath();g.ellipse((s.x+R.x)/2,s.y+size*.12,size*1.35,size*.5,0,0,TAU);g.fill();rand();drawn=true;
+  g.save();g.translate(s.x,s.y);g.scale(f*k*q*1.1,k*q*1.1);flip=f;pig(g,spec(s));flip=1;g.restore();if(s.hot||beat.k==='heat')wisps(s,now,k)}
+ if(!drawn)rand();
+ for(const f of fx)if(f.t>0){g.globalAlpha=1-f.t/.9;if(f.win)heart(f.x,f.y,size*.2);else{g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.arc(f.x,f.y,size*(.1+f.t*.2),0,TAU);g.stroke()}g.globalAlpha=1}
+ g.setTransform(D,0,0,D,0,0);
+ if(phase==='run'&&!near){const night=calm?.12:.18+.18*Math.cos((T%24)/24*TAU);g.fillStyle=`rgba(24,18,70,${night})`;g.fillRect(0,0,W,H)}
+ if(beat&&beat.who){if(beat.r)place($('r'),R.x,R.y,-1);place($('s'),beat.who.x,beat.who.y,beat.r?1:-1)}}
+function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;for(let i=0;i<SPEED;i++)if(phase!=='done')step(dt);draw(now);if(now-hudT>60&&phase!=='done'){hudT=now;hud()}requestAnimationFrame(frame)}
+
+$('go').onclick=begin;$('next').onclick=()=>{if(beat)beat.t=beat.dur};st.addEventListener('click',()=>{if(beat&&beat.t>.6)beat.t=beat.dur});
+$('skip').onclick=()=>{if(phase!=='run')return;beat=null;busy=null;$('r').className=$('s').className='say';while(mi<S.matings.length){T=S.matings[mi][0];mate()}T=END;look();fx=[];finish()};
+$('snd').onclick=e=>{snd=!snd;e.currentTarget.setAttribute('aria-pressed',snd);e.currentTarget.textContent=snd?'Squeaks on':'Squeaks off'};
+$('go').textContent=DATA.days===28?'Start the four weeks':DATA.days===1?'Start the day':`Start the ${DATA.days} days`;
+const ro=new ResizeObserver(()=>{if(st.clientWidth!==W||st.clientHeight!==H)layout()});ro.observe(st);
+reset();write(`${N} females, on ${N} separate schedules. The pink ones are in heat. Randy has read none of the literature.`);requestAnimationFrame(frame);
+window.__randy={set speed(v){SPEED=v},get s(){return{phase,T,litters,mi,pups:S.pups,ready:ready.length,seen:[...seen],beat:beat&&{k:beat.k,r:beat.r,s:beat.s}}}};
+}
+</script>
+</body>
+</html>

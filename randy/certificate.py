@@ -1,12 +1,6 @@
 """A certificate drawn on a canvas, so it can be saved as a PNG and shown to a loved one."""
 
-import json
-from pathlib import Path
-
-_PEN = Path(__file__).with_name("pen.html").read_text(encoding="utf-8")
-# Same guinea pigs as the enclosure: borrow the drawing code instead of copying it.
-_PIGS = _PEN.split("/* ---------- guinea pigs: start ---------- */")[1].split(
-    "/* ---------- guinea pigs: end ---------- */")[0]
+from randy import pages
 
 _PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@400;600;800&display=swap">
@@ -44,6 +38,4 @@ def page(name, title, small, record, target, coat, accessory):
         "placeNote": f"of {target} to become pregnant" if record["pregnant"] else "pregnancy to report",
         "pregnant": record["pregnant"], "coat": coat, "acc": accessory,
     }
-    # The name is typed by a visitor: keep it from closing the <script> tag.
-    safe = json.dumps(data).replace("<", "\\u003c")
-    return _PAGE.replace("/*PIGS*/", _PIGS).replace("/*DATA*/", safe)
+    return _PAGE.replace("/*PIGS*/", pages.part("guinea pigs")).replace("/*DATA*/", pages.as_js(data))

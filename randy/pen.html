@@ -88,7 +88,7 @@ a{color:inherit}
 <footer>The simulation is real: every visit is a random female and an independent 9.1% roll. Inspired by <a href="https://blog.vvsor.nl/2025/05/maths-for-matings-guinea-pig-gone-viral/">Caroline Jagtenberg's “Maths for matings: guinea pig gone viral”</a>. The dialogue is not from her paper.</footer>
 </main>
 <script>
-{ /* The section between the two 'guinea pigs' markers is also used by certificate.py. */
+{ /* randy/pages.py reuses the parts between 'start' and 'end' markers. */
 const $=i=>document.getElementById(i), P=.091, TAU=Math.PI*2;
 if(window.RANDY_EMBED) document.body.classList.add('embed');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -167,6 +167,7 @@ let again=deck(AGAIN),narr=deck(NARR),narrC=deck(CLIPN),lastD=deck(LAST),selfD=d
 const cv=$('c'),g=cv.getContext('2d'),bg=document.createElement('canvas'),st=$('stage');
 const say=t=>{$('cp').textContent=t};
 
+/* ---------- engine: start ---------- */
 /* ---------- guinea pigs: start ---------- */
 const COATS=[['#c8742f','#fff3e2','#3b2a26'],['#fff3e2','#c8742f','#fff3e2'],['#3b2f33','#fff6ea','#3b2f33'],['#8a5a3a','#e9c79b','#5a3826'],['#f1d9b0','#fffaf0','#c9904f'],['#8d8894','#f4f0f2','#5d5864'],['#fffaf2','#fffaf2','#e2b07a'],['#5a3a2c','#c8742f','#fff3e2']];
 const ACC=['none','none','none','curlers','glasses','pearls','mask','bow','phones','paper','wig','tea'];
@@ -259,6 +260,11 @@ let ac=null,snd=true,lastS=0;
 function tone(f0,f1,t,d,v,type){if(!snd||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+t;o.type=type;o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(f1,n+d);a.gain.setValueAtTime(.0001,n);a.gain.exponentialRampToValueAtTime(v,n+d*.25);a.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+d+.02)}
 function wheek(k=1){const n=performance.now();if(n-lastS<130)return;lastS=n;const f=(700+Math.random()*350)*k;tone(f,f*2.3,0,.17,.05,'triangle')}
 const horn=()=>[[330,0],[392,.35],[440,.7],[415,1.05],[392,1.4],[330,1.75],[294,2.3],[330,2.8]].forEach(([f,t])=>tone(f*.985,f,t,.5,.035,'sawtooth'));
+
+function heart(x,y,s){g.fillStyle='#e0447c';g.beginPath();g.moveTo(x,y+s*.7);g.bezierCurveTo(x-s*1.3,y-s*.2,x-s*.6,y-s,x,y-s*.3);g.bezierCurveTo(x+s*.6,y-s,x+s*1.3,y-s*.2,x,y+s*.7);g.fill();g.strokeStyle='#fff';g.lineWidth=1.5;g.stroke()}
+function place(e,x,y,dir){const z=cam.z,sx=(x-cam.x)*z+W/2,sy=(y-cam.y)*z+H/2,w=e.offsetWidth,h=e.offsetHeight,gap=size*z*(dir<0&&beat.at&&beat.at.acc==='sign'?.74:.52);
+ const px=Math.max(8,Math.min(W-w-8,sx-w/2)),py=Math.max(6,Math.min(H-h-6,dir<0?sy-gap-h:sy+gap*.8));e.style.transform=`translate(${px}px,${py}px)`}
+/* ---------- engine: end ---------- */
 
 /* ---------- running the night ---------- */
 function setup(){
@@ -402,9 +408,6 @@ function draw(now){
  if(jazz>0){const c=['255,122,26','224,68,124','255,211,77','74,168,232'];for(let i=0;i<14;i++){const a=calm?i:now/1400+i*1.7;dot(g,W/2+Math.cos(a)*W*(.12+i*.028),H/2+Math.sin(a*1.3)*H*.42,26,18,`rgba(${c[i%4]},.4)`)}}
  if(beat){place($('r'),R.x,R.y,-1);if(beat.at)place($('s'),beat.at.x,beat.at.y,beat.r?1:-1)}
 }
-function heart(x,y,s){g.fillStyle='#e0447c';g.beginPath();g.moveTo(x,y+s*.7);g.bezierCurveTo(x-s*1.3,y-s*.2,x-s*.6,y-s,x,y-s*.3);g.bezierCurveTo(x+s*.6,y-s,x+s*1.3,y-s*.2,x,y+s*.7);g.fill();g.strokeStyle='#fff';g.lineWidth=1.5;g.stroke()}
-function place(e,x,y,dir){const z=cam.z,sx=(x-cam.x)*z+W/2,sy=(y-cam.y)*z+H/2,w=e.offsetWidth,h=e.offsetHeight,gap=size*z*(dir<0&&beat.at&&beat.at.acc==='sign'?.74:.52);
- const px=Math.max(8,Math.min(W-w-8,sx-w/2)),py=Math.max(6,Math.min(H-h-6,dir<0?sy-gap-h:sy+gap*.8));e.style.transform=`translate(${px}px,${py}px)`}
 let prev=0,hudT=0,SPEED=1;
 function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;for(let i=0;i<SPEED;i++)if(phase!=='done'||fx.length)step(dt);draw(now);if(now-hudT>60){hudT=now;hud()}requestAnimationFrame(frame)}
 

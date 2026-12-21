@@ -123,3 +123,73 @@ def proposals(data):
     text = bars.mark_text(align="left", dx=8, fontSize=15, fontWeight="bold", color=INK).encode(
         text=alt.Text("visits:Q", format=",.0f"))
     return _finish((bars + text).properties(width="container", height=46 * len(data) + 90))
+
+
+# --- Act two ---
+GREEN, FAINT = "#1f7a4d", "#c9b5bd"
+
+
+def heat_calendar(stay, bio):
+    """Every heat of the stay. One row per female, in the order they became pregnant."""
+    who, start, stop = stay["heats"]
+    mated = {}
+    for when, female, took, _ in stay["matings"]:
+        heat = np.flatnonzero((who == female) & (start <= when) & (stop > when))[0]
+        mated[heat] = "mated, pregnant" if took else "mated, didn't take"
+    pregnant_at = {female: when for when, female, took, _ in stay["matings"] if took}
+    names = ["mated, pregnant", "mated, didn't take", "missed"]
+    order = sorted(range(bio.n_females), key=lambda f: (pregnant_at.get(f, 1e9), f))
+    row = {female: i for i, female in enumerate(order)}
+    data = pd.DataFrame([{
+        "row": row[w], "row2": row[w] + 0.86, "from": max(a, 0) / 24 + 1, "to": min(b, bio.days * 24) / 24 + 1,
+        "what": mated.get(i, "missed"), "hours": b - a}
+        for i, (w, a, b) in enumerate(zip(who, start, stop)) if pregnant_at.get(w, 1e9) >= a])
+    x = alt.X("from:Q", title="day", scale=alt.Scale(domain=[1, bio.days + 1], nice=False),
+              axis=alt.Axis(grid=False, tickMinStep=1, format="d"))
+    chart = alt.Chart(data).mark_rect(cornerRadius=1).encode(
+        x=x, x2="to:Q", y2="row2:Q",
+        y=alt.Y("row:Q", title=f"{bio.n_females} females", axis=alt.Axis(labels=False, ticks=False, grid=False),
+                scale=alt.Scale(domain=[bio.n_females, 0], nice=False)),
+        color=alt.Color("what:N", scale=alt.Scale(domain=names, range=[PINK, BLUE, FAINT])),
+        tooltip=[alt.Tooltip("what:N", title="This heat was"), alt.Tooltip("from:Q", title="Began on day", format=".1f"),
+                 alt.Tooltip("hours:Q", title="Lasted (hours)", format=".1f")])
+    return _finish(chart.properties(width="container", height=560))
+
+
+def litters_over_time(curves, reported):
+    """curves: {stamina: average litters by the end of each day}; reported: (low, high) litters in the press."""
+    names, colours = list(curves), [BLUE, PINK, GREEN]
+    days = len(next(iter(curves.values())))
+    data = pd.concat([pd.DataFrame({"day": np.arange(days + 1), "litters": np.r_[0, y], "stamina": name})
+                      for name, y in curves.items()])
+    top = max(data["litters"].max(), reported[1]) * 1.08
+    x = alt.X("day:Q", title="days before anybody noticed", axis=alt.Axis(grid=False, format="d", tickMinStep=1),
+              scale=alt.Scale(domain=[0, days], nice=False))
+    y = alt.Y("litters:Q", title="average litters started", axis=alt.Axis(tickCount=5),
+              scale=alt.Scale(domain=[0, top], nice=False))
+    colour = alt.Color("stamina:N", scale=alt.Scale(domain=names, range=colours))
+    band = pd.DataFrame({"low": [reported[0]], "high": [reported[1]], "end": [days],
+                         "text": [f"reported: {reported[0]:.0f} to {reported[1]:.0f}"]})
+    area = alt.Chart(band).mark_rect(color=FAINT, opacity=.4).encode(y=alt.Y("low:Q"), y2="high:Q")
+    label = alt.Chart(band).mark_text(align="right", dx=-4, dy=-5, baseline="bottom", fontSize=14, fontWeight="bold",
+                                      color=INK).encode(x="end:Q", y="high:Q", text="text:N")
+    lines = alt.Chart(data).mark_line(strokeWidth=2).encode(x=x, y=y, color=colour)
+    near = alt.selection_point(nearest=True, on="pointermove", fields=["day"], empty=False, clear="pointerout")
+    dots = alt.Chart(data).mark_point(size=80, filled=True, stroke="#fff", strokeWidth=2).encode(
+        x=x, y=y, color=colour, opacity=alt.condition(near, alt.value(1), alt.value(0)),
+        tooltip=[alt.Tooltip("stamina:N", title="Randy"), alt.Tooltip("day:Q", title="After day"),
+                 alt.Tooltip("litters:Q", title="Average litters", format=".1f")]).add_params(near)
+    return _finish(alt.layer(area, lines, label, dots).properties(width="container", height=400))
+
+
+def what_if(data):
+    """data: DataFrame with columns change, litters (in display order)."""
+    y = alt.Y("change:N", sort=None, title=None,
+              axis=alt.Axis(labelFontSize=15, labelColor=INK, labelLimit=230, ticks=False, domain=False))
+    bars = alt.Chart(data).mark_bar(size=24, cornerRadiusEnd=4, color=PINK).encode(
+        y=y, x=alt.X("litters:Q", title="average litters", axis=alt.Axis(tickCount=5),
+                     scale=alt.Scale(domain=[0, max(1, data["litters"].max() * 1.12)], nice=False)),
+        tooltip=[alt.Tooltip("change:N", title="If"), alt.Tooltip("litters:Q", title="Average litters", format=".1f")])
+    text = bars.mark_text(align="left", dx=8, fontSize=15, fontWeight="bold", color=INK).encode(
+        text=alt.Text("litters:Q", format=".0f"))
+    return _finish((bars + text).properties(width="container", height=46 * len(data) + 90))

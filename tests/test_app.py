@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from randy import certificate, sim, words
+from randy import certificate, pages, sim, words
+from randy.biology import Biology, many_stays
 
 APP = str(Path(__file__).parents[1] / "RandyGuineaPigs.py")
 
@@ -55,3 +56,35 @@ def test_a_name_cannot_break_out_of_the_certificate():
     night = sim.simulate_matings(100, 100, 0.091, np.random.default_rng(1))
     page = certificate.page("</script><b>", "t", "s", sim.file_on(0, night), 100, 1, "bow")
     assert page.count("</script>") == 1
+
+
+def act_two():
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.switch_page("acts/two.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Randy, with biology"
+    return app
+
+
+@pytest.mark.parametrize("females, days, randy, conception, scent, nose", [
+    (100, 28, "Middling", 80, 1.0, True), (50, 1, "Tires quickly", 10, 0.0, False),
+    (300, 56, "Never tires", 100, 3.0, True), (200, 3, "Middling", 50, 0.5, False)])
+def test_act_two_survives(females, days, randy, conception, scent, nose):
+    app = act_two()
+    app.select_slider[0].set_value(females)
+    app.slider[0].set_value(days)
+    app.selectbox[0].set_value(randy)
+    app.slider[1].set_value(conception)
+    app.slider[2].set_value(scent)
+    app.toggle[0].set_value(nose)
+    app.button[0].click()
+    app.run()
+    assert not app.exception
+    assert app.session_state["biology"].n_females == females and app.session_state["biology"].days == days
+
+
+def test_scenes_are_fully_assembled():
+    page = pages.field(many_stays(Biology(days=2), 2, seed=1), Biology(days=2))
+    for text in (page, pages.pen()):
+        assert not any(f"/*{slot}*/" in text for slot in ("STYLE", "ENGINE", "DATA", "PIGS"))
+    assert "NaN" not in page.split("const DATA=")[1].split("\n")[0]
