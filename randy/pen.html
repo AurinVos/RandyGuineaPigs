@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Randy's night out</title>
+<meta name="claude:search" content="A cartoon guinea pig simulation game. Press a button to release Randy into an enclosure of 100 or 300 unimpressed females, then watch a live probability simulation with speech bubbles, a nature-documentary narrator and an incident report. You can throw cucumber, play smooth jazz or hand him a clipboard. Pink page, green lawn. Similar to a coupon collector problem demo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--pink:#ffc4d3;--ink:#2b1420;--paper:#fff;--carrot:#ff7a1a;--lawn:#6fb84f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pink);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:auto;padding:12px 16px 16px}
+h1{font:400 clamp(28px,5vw,46px)/1.05 "Dela Gothic One",Impact,sans-serif;margin:6px 0 4px;text-wrap:balance}
+.lede{margin:0 0 12px;max-width:64ch}
+.embed h1,.embed .lede,.embed footer{display:none}
+.embed main{padding:0;max-width:none}
+#hud{display:grid;grid-template-columns:repeat(4,1fr);background:var(--ink);color:#fff;border-radius:14px 14px 0 0;overflow:hidden}
+#hud div{padding:9px 14px}
+#hud b{display:block;font:400 clamp(17px,3vw,30px)/1.1 "Dela Gothic One",Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hud span{font-size:13px;line-height:1.2;display:block;color:#f6cdd8}
+#stage{position:relative;aspect-ratio:15/8;background:var(--lawn);overflow:hidden;touch-action:manipulation}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.say{position:absolute;left:0;top:0;max-width:min(270px,62%);background:#fff;border:2.5px solid var(--ink);border-radius:16px;padding:8px 13px;font-weight:600;font-size:clamp(14px,1.9vw,18px);line-height:1.25;opacity:0;pointer-events:none;will-change:transform}
+.say.on{opacity:1}
+.say small{display:block;font-weight:400;font-size:13px;color:#7a4a5c}
+#r{background:#ffe1c4}
+#cap{background:var(--ink);color:#fff;min-height:62px;padding:10px 16px;display:flex;align-items:center;font-size:clamp(15px,1.9vw,18px)}
+#cap p{margin:0}
+#bar{background:#fff;border-radius:0 0 14px 14px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 16px/1.1 Figtree,system-ui,sans-serif;color:var(--ink);min-height:44px;padding:8px 14px;border:2px solid var(--ink);border-radius:10px;background:#fff;cursor:pointer}
+button:hover:not(:disabled){background:#ffe3ea}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible{outline:3px solid #2a78d6;outline-offset:2px}
+button.go{background:var(--carrot);font-weight:800;padding-inline:22px}
+button.go:hover:not(:disabled){background:#ff934a}
+button[aria-pressed=true],button[aria-pressed=true]:hover:not(:disabled){background:var(--ink);color:#fff}
+#bar .gap{flex:1}
+#pre,#mid{display:contents}
+[hidden]{display:none!important}
+#end{position:absolute;inset:0;background:rgba(43,20,32,.62);display:grid;place-items:safe center;padding:12px;overflow:auto}
+#card{background:#fff;border-radius:6px;padding:clamp(14px,2.4vw,26px);width:min(700px,100%);transform:rotate(-.7deg)}
+#card h2{font:400 clamp(20px,3.3vw,32px)/1.08 "Dela Gothic One",Impact,sans-serif;margin:0 0 10px;text-wrap:balance}
+#card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;align-items:baseline}
+#card dt{font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:1.12em}
+#card dd{margin:0}
+#card blockquote{margin:12px 0;padding:10px 14px;background:var(--pink);border-radius:8px}
+#card .row{display:flex;gap:8px;flex-wrap:wrap}
+footer{font-size:14px;margin-top:12px;max-width:80ch}
+a{color:inherit}
+@media(max-width:640px){
+ #hud{grid-template-columns:1fr 1fr}#hud div{padding:7px 12px}#cap{min-height:84px}
+ #stage{aspect-ratio:3/4}#bar button{flex:1 1 44%;padding-inline:8px;font-size:15px}#bar .gap{display:none}#card dl{font-size:15px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Randy's night out</h1>
+<p class="lede">One male guinea pig. A great many females. Every visit has a 9.1% chance of a pregnancy, and Randy cannot remember a single face.</p>
+<div id="hud">
+ <div><b id="h1">0</b><span>visits made</span></div>
+ <div><b id="h2">0 / 100</b><span>females pregnant</span></div>
+ <div><b id="h3">0</b><span>visits to someone already pregnant</span></div>
+ <div><b id="h4">Mon 20:00</b><span>at one visit a minute</span></div>
+</div>
+<div id="stage">
+ <canvas id="c" role="img" aria-label="Cartoon guinea pigs on a lawn. The narration below describes what is happening."></canvas>
+ <div class="say" id="r"></div><div class="say" id="s"></div>
+ <div id="end" hidden><div id="card"></div></div>
+</div>
+<div id="cap" aria-live="polite"><p id="cp"></p></div>
+<div id="bar">
+ <div id="pre">
+  <button id="go" class="go">Release Randy</button>
+  <button id="n100" aria-pressed="true">100 females</button>
+  <button id="n300" aria-pressed="false">300 females</button>
+ </div>
+ <div id="mid" hidden>
+  <button id="cuc">Throw cucumber (3)</button>
+  <button id="jazz">Play smooth jazz</button>
+  <button id="clip">Hand him a clipboard</button>
+ </div>
+ <span class="gap"></span>
+ <button id="skip" hidden>Skip to the end</button>
+ <button id="snd" aria-pressed="true">Squeaks on</button>
+</div>
+<footer>The simulation is real: every visit is a random female and an independent 9.1% roll. Inspired by <a href="https://blog.vvsor.nl/2025/05/maths-for-matings-guinea-pig-gone-viral/">Caroline Jagtenberg's “Maths for matings: guinea pig gone viral”</a>. The dialogue is not from her paper.</footer>
+</main>
+<script>
+{ /* The section between the two 'guinea pigs' markers is also used by certificate.py. */
+const $=i=>document.getElementById(i), P=.091, TAU=Math.PI*2;
+if(window.RANDY_EMBED) document.body.classList.add('embed');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd=n=>Math.floor(Math.random()*n), pick=a=>a[rnd(a.length)], fmt=n=>Math.round(n).toLocaleString('en-GB');
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* Draw without replacement so no joke repeats until all have been told. */
+const deck=a=>{let d=[];return ok=>{if(!d.length)d=shuffle([...a]);let i=ok?d.findIndex(ok):0;if(i<0){d=shuffle([...a]);i=d.findIndex(ok)}return d.splice(Math.max(i,0),1)[0]}};
+
+/* ---------- words ---------- */
+const FIRST='Margaret Brenda Susan Pauline Maureen Doreen Sheila Barbara Janet Linda Carol Gillian Beryl Mavis Glenda Hilary Deborah Yvonne Patricia Wendy Joan Marjorie Eileen Norma Lorraine Bernadette Geraldine Philippa Rosemary Dolores Agnes Edith Winifred Gwendolyn Muriel Phyllis Constance Mildred Ethel Olive Sandra Denise Elaine Jacqueline Maxine Tracey Sharon Debbie Cheryl Nigella'.split(' ');
+const TAIL=['',' from Accounts',' from Legal',' from Upstairs',' (the other one)',' the Younger'];
+/* n = visits this female has had, all of them, including this one */
+const FRESH=[
+ {r:"Hello. I'm Randy.",s:"How did you get in here?"},
+ {r:"Hello. I'm Randy.",s:"I know. I was standing next to her."},
+ {r:"Hello. I'm Randy.",s:"Will this take long? Oh. No. Apparently not."},
+ {r:"Hello. I'm Randy.",s:"Is there a supervisor?"},
+ {r:"Hello. *wheeze* I'm Randy.",s:"Sit down, love. You've done five."}];
+const YES=["Well, that's my summer gone.","Oh, for goodness' sake, Randy.","I only came out for the parsley.","Right. I'm going to need a bigger hut."];
+const AGAIN=[
+ {s:n=>`We've met. This is visit ${n}.`},
+ {s:n=>`Randy, this is visit ${n}. I've been keeping a tally on the wall.`},
+ {p:1,s:n=>"I'm already pregnant, Randy. By you."},
+ {p:1,s:n=>"Do I look available? Randy, I'm a sphere."},
+ {p:1,s:n=>"I'm eating for five, and none of us want to see you."},
+ {s:n=>`You've said that ${n} times. Always in that voice.`},
+ {s:(n,m)=>`It's ${m}. It has been ${m} all ${n} times.`},
+ {s:n=>"I'm not angry, Randy. I'm just chewing."},
+ {s:n=>"I blinked. Did I miss it?"},
+ {s:n=>"You've got hay on you. It's my hay. From last time."},
+ {s:n=>"Shall we save time and I'll just say it was lovely?"},
+ {s:n=>"Fine. But I'm not putting the book down."},
+ {s:n=>"My sister said you'd be taller. You've met my sister. You don't remember my sister."},
+ {p:1,s:n=>"The ship has sailed, Randy. You were the ship."},
+ {s:n=>"You cried last time."},
+ {s:n=>"Do you need me for this, or can I pop out?"},
+ {p:1,s:n=>"I have had a name badge made. Look at it. Look at the badge."},
+ {s:n=>"I gave you feedback last time. You wrote it down. You ate the note."}];
+/* From about the twelfth introduction, the females take measures. */
+const MEASURES={
+ disguise:[{r:"Hello. I'm Randy.",s:()=>"I'm not a female. My name is Colin. I'm here about the boiler."},{r:"Hello. I'm Randy. I like your moustache.",s:()=>"Thank you. I'm growing it to get away from you."}],
+ box:[{r:"Hello, box. I'm Randy.",s:()=>"There is nobody in here."},{r:"Hello. Is this box taken?",s:n=>`You have introduced yourself to this box ${n} times.`}],
+ sign:[{r:"\u201cWe've met.\u201d Nice to meet you, We've. I'm Randy.",s:()=>"I give up."},{r:"What does your sign say?",s:()=>"It says we've met."}]};
+const CLIPPED=["He's learned a name. Ladies! He's LEARNED A NAME.","You've got a pen behind your ear. Who ARE you?","It only took a list. All this time, it only took a LIST.","I've had my hair done and everything. Go on.","Is this what it's like to be remembered? I hate it slightly less."];
+/* Randy's opening line, by how tired he is */
+const HELLO=[["Hello. I'm Randy."],["Hello. I'm Randy."],["Hello. I'm... Randy. Yes. Randy.","Hello. *lies down* I'm Randy."],["Randy. I'm hello.","Hello. Are you Randy?"],["H","Hello. I'm Barry. No. Hang on."]];
+const NARR=[
+ "The male approaches with confidence. It is not clear where he got it.",
+ "Randy has no system. When asked about his system, Randy introduced himself.",
+ "A visit lasts a few seconds. The female has allowed herself a minute, to be polite.",
+ "Observe the courtship display. That was it.",
+ "He believes he is meeting new people.",
+ "Statisticians call this sampling with replacement. The females call it Tuesday.",
+ "In the wild, a male would by now have been hit with something.",
+ "The herd has formed a committee. Randy has introduced himself to the committee."];
+const CLIPN=['Every visit is now to somebody who is not already pregnant. The females are calling it the Enlightenment.','Randy ticks a box. He has never ticked a box before. He ticks it again.','He has asked for a second pen.','Productivity is up. The females are not sure that was the goal.'];
+const LAST=[
+ {r:l=>`Hello. Are you ${l}?`,s:()=>"No, Randy."},
+ {r:l=>`${l}?`,s:()=>"That's the bucket, Randy. You're talking to the bucket."},
+ {r:()=>"Hello. I'm Randy.",s:()=>"She's over THERE. She's WAVING."},
+ {r:()=>"I'm looking for someone.",s:()=>"You found her twice. You introduced yourself and left.",need:2},
+ {r:l=>`Is there a ${l} here?`,s:()=>"Behind you. No. Other behind you."}];
+const LASTSELF=[
+ {s:()=>"Cold. Colder. Freezing. Randy, that's the fence."},
+ {s:()=>"He's looking right at me. He's waving. He's gone."},
+ {s:()=>"He's asking the bucket. I'm going to let him ask the bucket."},
+ {s:()=>"I've finished the crossword. I've started writing one."},
+ {need:2,s:n=>`He's found me ${n} times. It didn't take. I've not said a word.`},
+ {s:()=>"If anyone tells him, I'll know."}];
+
+/* ---------- state ---------- */
+let N=100,T=100,sows=[],W=0,H=0,D=1,phase='idle',visits=0,preg=0,waste=0,since=0,runT=0,fastT=0,beats=[],beat=null,nextGag=0,lastSow=null,announced=false,half=false,
+ clip=false,clipHint=false,cucs=3,snack=0,jazz=0,jazzed=false,stuck=0,fx=[],trail=[],sign='412',size=60,top0=0,hold=0,loneT=0;
+const cam={x:0,y:0,z:1}, R={x:-90,y:0,tx:-90,ty:0,face:1,hop:0,down:false};
+let again=deck(AGAIN),narr=deck(NARR),narrC=deck(CLIPN),lastD=deck(LAST),selfD=deck(LASTSELF),yes=deck(YES),clipD=deck(CLIPPED),meas={};for(const k in MEASURES)meas[k]=deck(MEASURES[k]);let measN={};
+const cv=$('c'),g=cv.getContext('2d'),bg=document.createElement('canvas'),st=$('stage');
+const say=t=>{$('cp').textContent=t};
+
+/* ---------- guinea pigs: start ---------- */
+const COATS=[['#c8742f','#fff3e2','#3b2a26'],['#fff3e2','#c8742f','#fff3e2'],['#3b2f33','#fff6ea','#3b2f33'],['#8a5a3a','#e9c79b','#5a3826'],['#f1d9b0','#fffaf0','#c9904f'],['#8d8894','#f4f0f2','#5d5864'],['#fffaf2','#fffaf2','#e2b07a'],['#5a3a2c','#c8742f','#fff3e2']];
+const ACC=['none','none','none','curlers','glasses','pearls','mask','bow','phones','paper','wig','tea'];
+function body(c,fat){
+ c.beginPath();
+ if(fat){c.moveTo(-46,24);c.bezierCurveTo(-76,-12,-58,-66,-12,-66);c.bezierCurveTo(16,-66,30,-40,38,-28);c.bezierCurveTo(49,-22,60,-8,57,3);c.bezierCurveTo(56,20,38,33,18,34);c.lineTo(-22,34);c.quadraticCurveTo(-39,33,-46,24)}
+ else{c.moveTo(-47,20);c.bezierCurveTo(-60,-8,-42,-32,-10,-32);c.bezierCurveTo(8,-32,20,-32,32,-28);c.bezierCurveTo(47,-22,59,-8,57,3);c.bezierCurveTo(55,17,42,26,28,27);c.lineTo(-34,28);c.quadraticCurveTo(-45,27,-47,20)}
+ c.closePath();
+}
+const dot=(c,x,y,rx,ry,f,rot=0)=>{c.fillStyle=f;c.beginPath();c.ellipse(x,y,rx,ry??rx,rot,0,TAU);c.fill()};
+const line=(c,pts,w,col)=>{c.strokeStyle=col;c.lineWidth=w;c.lineCap=c.lineJoin='round';c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()};
+function pig(c,o){
+ const [a,b,d]=COATS[o.coat],ink='#2b1420',f=o.fat;
+ dot(c,2,30,54,8,'rgba(30,50,20,.28)');
+ for(const x of[-34,-14,22,38])dot(c,x,29,9,5,'#f0a0a4');
+ body(c,f);c.fillStyle=b;c.fill();c.save();c.clip();
+ dot(c,-48,-10,f?34:30,f?64:48,d);dot(c,42,-14,25,40,a,.35);dot(c,-2,f?-62:-34,f?21:15,f?22:17,a);
+ dot(c,-6,40,64,16,'rgba(60,20,50,.17)');dot(c,-14,f?-72:-44,40,f?20:14,'rgba(255,255,255,.3)');c.restore();
+ body(c,f);c.strokeStyle=ink;c.lineWidth=3;c.stroke();
+ if(o.acc==='wig'&&!o.randy)for(let i=-46;i<34;i+=9)line(c,[[i,-24+Math.abs(i)/5-(f?Math.max(0,28-Math.abs(i+10)*.7):0)],[i-5,4],[i-8,26]],5,i%2?b:a);
+ c.save();c.translate(12,-26);c.rotate(-.5);dot(c,0,0,14,10,ink);dot(c,0,0,11.5,7.5,a);dot(c,1,2,7,4,'#f0a0a4');c.restore();
+ dot(c,55,0,5,4,'#e87d8c');line(c,[[53,5],[49,9],[44,o.randy&&!o.tired?6:10]],2.4,ink);dot(c,36,8,7,4.5,'rgba(235,110,130,.45)');
+ for(const y of[4,8,12])line(c,[[50,y],[64,y+(y-8)*.8]],1,'rgba(43,20,32,.5)');
+ if(o.mood==='shut')line(c,[[31,-8],[36,-5],[42,-8]],3,ink);
+ else{dot(c,37,-9,6.4,7,ink);dot(c,39,-12,2.2,2.2,'#fff');
+  if(o.mood==='flat'){c.save();c.beginPath();c.rect(28,-20,18,10.5);c.clip();dot(c,37,-9,7.6,8.2,a);c.restore();line(c,[[29,-10],[45,-9]],3,ink)}
+  if(o.mood==='wide'){dot(c,37,-10,9,10,'#fff');c.strokeStyle=ink;c.lineWidth=2.4;c.stroke();dot(c,39,-9,3.6,4,ink)}}
+ if(o.randy)extras(c,o);else access(c,o.acc,f);
+}
+let flip=1;
+function access(c,a,f){
+ const ink='#2b1420',t=f?-25:0;
+ if(a==='curlers')for(const[x,y]of[[-14,-34],[0,-36],[24,-34]]){dot(c,x,y+t*(x<10?1:.2),8,6,'#ff7fa5');line(c,[[x-5,y+t*(x<10?1:.2)],[x+5,y+t*(x<10?1:.2)]],1.6,ink)}
+ if(a==='glasses'){c.strokeStyle=ink;c.lineWidth=3;c.beginPath();c.arc(37,-8,10,0,TAU);c.stroke();line(c,[[27,-9],[12,-14]],3,ink)}
+ if(a==='pearls')for(let i=0;i<7;i++)dot(c,16+i*3.6,6+Math.sin(i/6*Math.PI)*17,3.4,3.4,'#fff');
+ if(a==='mask'){dot(c,36,-9,13,8,'#7b58c9');line(c,[[24,-11],[6,-22+t*.5]],4,'#7b58c9')}
+ if(a==='bow'){const y=f?-46:-38;dot(c,14,y,9,6,'#e0447c',.5);dot(c,29,y+1,9,6,'#e0447c',-.5);dot(c,22,y+1,4,4,'#fff')}
+ if(a==='phones'){c.strokeStyle='#2a78d6';c.lineWidth=5;c.beginPath();c.arc(20,-20,17,Math.PI*.95,Math.PI*1.95);c.stroke();dot(c,14,-10,8,11,'#2a78d6')}
+ if(a==='paper'){c.save();c.translate(60,8);c.rotate(-.12);c.fillStyle='#fff';c.strokeStyle=ink;c.lineWidth=2.4;c.fillRect(-10,-20,26,34);c.strokeRect(-10,-20,26,34);for(let y=-13;y<12;y+=5)line(c,[[-5,y],[11,y]],1.6,'#8b7480');c.restore()}
+ if(a==='disguise'){for(const x of[29,45]){dot(c,x,-10,8.5,8.5,'#fff');c.strokeStyle=ink;c.lineWidth=3.4;c.stroke();dot(c,x+2,-9,3,3.5,ink)}line(c,[[20,-12],[6,-17]],3.4,ink);dot(c,50,1,8,6,'#f2a58e');c.strokeStyle=ink;c.lineWidth=2;c.stroke();dot(c,43,9,10,4.5,ink,-.25);dot(c,57,9,9,4.5,ink,.3);line(c,[[22,-23],[34,-22]],4.5,ink);line(c,[[40,-22],[51,-22]],4.5,ink)}
+ if(a==='sign'){line(c,[[62,32],[62,-24]],5,'#a8683a');c.fillStyle='#fff';c.strokeStyle=ink;c.lineWidth=3;c.beginPath();c.roundRect(37,-62,50,38,4);c.fill();c.stroke();c.fillStyle='#d3214b';c.font='900 15px Figtree,sans-serif';c.textAlign='center';c.save();c.scale(flip,1);c.fillText("WE'VE",62*flip,-46);c.fillText('MET',62*flip,-30);c.restore()}
+ if(a==='box'){const y=f?-68:-42;c.fillStyle='#d9a566';c.strokeStyle=ink;c.lineWidth=3;c.fillRect(-60,y,122,34-y);c.strokeRect(-60,y,122,34-y);c.fillStyle='#c08a4a';c.fillRect(-60,y,122,9);line(c,[[-60,y+9],[62,y+9]],2,ink);c.fillStyle=ink;c.beginPath();c.roundRect(20,-17,38,15,3);c.fill();dot(c,31,-10,4,4.5,'#fff');dot(c,47,-10,4,4.5,'#fff');dot(c,32,-9,2,2.5,ink);dot(c,48,-9,2,2.5,ink);c.font='900 17px Figtree,sans-serif';c.textAlign='center';c.save();c.scale(flip,1);c.fillText('JUST',-20*flip,2);c.fillText('A BOX',-20*flip,20);c.restore()}
+ if(a==='tea'){c.fillStyle='#fff';c.strokeStyle=ink;c.lineWidth=2.4;c.beginPath();c.roundRect(56,12,17,17,4);c.fill();c.stroke();c.beginPath();c.arc(75,20,5,-1.4,1.4);c.stroke()}
+}
+function extras(c,o){
+ const ink='#2b1420',s=o.stage;
+ c.fillStyle='#8a3f12';c.beginPath();c.moveTo(12,-30);c.quadraticCurveTo(20,s>2?-40:-58,42,s>2?-34:-48);c.quadraticCurveTo(36,-32,34,-27);c.fill();c.strokeStyle=ink;c.lineWidth=2.4;c.stroke();
+ if(s<4){c.fillStyle='#d3214b';c.save();c.translate(33,22);c.rotate(s>1?.7:0);c.beginPath();c.moveTo(0,0);c.lineTo(-13,-8);c.lineTo(-13,8);c.closePath();c.moveTo(0,0);c.lineTo(13,-8);c.lineTo(13,8);c.closePath();c.fill();c.stroke();dot(c,0,0,4,4,'#ffd34d');c.restore()}
+ if(s>0)for(const[x,y]of[[14,-52],[56,-32],[2,-44]].slice(0,s+1)){c.fillStyle='#4aa8e8';c.beginPath();c.moveTo(x,y-7);c.quadraticCurveTo(x+7,y+4,x,y+5);c.quadraticCurveTo(x-7,y+4,x,y-7);c.fill()}
+ if(s>1){line(c,[[14,-27],[45,-23]],7,'#fff');line(c,[[14,-27],[45,-23]],2,'#d3214b');line(c,[[32,1],[43,2]],2,'#7a4a78')}
+ if(s>2){c.save();c.translate(-20,-14);c.rotate(.6);c.fillStyle='#f4c79a';c.beginPath();c.roundRect(-13,-5,26,10,5);c.fill();c.stroke();c.rotate(Math.PI/2);c.beginPath();c.roundRect(-13,-5,26,10,5);c.fill();c.stroke();c.restore()}
+ if(s>3){line(c,[[-46,36],[44,36]],6,'#2a78d6');dot(c,-30,42,6,6,ink);dot(c,28,42,6,6,ink)}
+ if(o.clip){c.strokeStyle=ink;c.lineWidth=3;c.beginPath();c.arc(37,-8,11,0,TAU);c.stroke();line(c,[[26,-9],[12,-14]],3,ink);c.save();c.translate(64,8);c.rotate(.14);c.fillStyle='#a8683a';c.fillRect(-10,-20,28,38);c.strokeRect(-10,-20,28,38);c.fillStyle='#fff';c.fillRect(-6,-14,20,28);for(let y=-9;y<12;y+=5)line(c,[[-3,y],[10,y]],1.6,'#8b7480');c.fillStyle='#ccc';c.fillRect(-2,-23,12,7);c.restore()}
+}
+/* ---------- guinea pigs: end ---------- */
+const cache=new Map();
+function sprite(o,fl){
+ const k=[o.coat,o.fat,o.acc,o.mood,o.acc==='sign'||o.acc==='box'?fl:1].join();let s=cache.get(k);if(s)return s;
+ s=document.createElement('canvas');const q=size*2*Math.min(D,2)/140;s.width=Math.ceil(170*q);s.height=Math.ceil(140*q);
+ const c=s.getContext('2d');c.scale(q,q);c.translate(80,90);flip=fl;pig(c,o);cache.set(k,s);return s;
+}
+const spec=s=>({coat:s.coat,fat:s.preg,acc:s.acc,mood:s.shut>0?'shut':s.mood});
+
+/* ---------- layout ---------- */
+function layout(){
+ W=st.clientWidth;H=st.clientHeight;D=Math.min(devicePixelRatio||1,2);cv.width=bg.width=W*D;cv.height=bg.height=H*D;top0=H*(W<500?.13:.17);cache.clear();
+ const ih=H-top0-H*.03,ideal=Math.max(4,Math.round(Math.sqrt(N*W/ih*.78))),/* avoid a nearly empty last row */cols=[0,1,-1,2,-2].map(d=>ideal+d).find(c=>c>3&&(N%c===0||N%c>c*.6))||ideal,rows=Math.ceil(N/cols),cw=(W-20)/cols,ch=ih/rows;
+ size=Math.min(cw*1.02,ch*1.75);
+ sows.forEach((s,i)=>{const row=Math.floor(i/cols),n=row===rows-1?N-cols*(rows-1):cols;s.x=10+(W-20)/n*(i%cols+.5)+s.jx*cw*.2;s.y=top0+ch*(row+.62)+s.jy*ch*.16});
+ paint();if(phase==='idle'){cam.x=W/2;cam.y=H/2;cam.z=1}
+}
+function paint(){
+ const c=bg.getContext('2d');c.setTransform(D,0,0,D,0,0);c.fillStyle='#6fb84f';c.fillRect(0,0,W,H);
+ const h=H/9;for(let i=0;i<9;i+=2){c.fillStyle='#78c257';c.fillRect(0,top0+i*h,W,h)}
+ for(let i=0;i<W*H/900;i++){const q=n=>{const v=Math.sin(n)*43758.5;return v-Math.floor(v)},x=q(i*12.9+1)*W,y=top0+q(i*78.2+2)*(H-top0);line(c,[[x,y],[x+1.5,y-4]],1.3,'#5aa23e')}
+ c.fillStyle='#bfe6f5';c.fillRect(0,0,W,top0*.55);
+ for(let x=-10;x<W+20;x+=46)dot(c,x,top0*.55,34,top0*.3,'#3f8a3a');
+ const pw=Math.max(16,W/46);for(let x=0;x<W;x+=pw){c.fillStyle='#fff';c.beginPath();c.moveTo(x+2,top0*1.02);c.lineTo(x+2,top0*.42);c.lineTo(x+pw/2,top0*.28);c.lineTo(x+pw-2,top0*.42);c.lineTo(x+pw-2,top0*1.02);c.fill()}
+ c.fillStyle='#e9dfe2';c.fillRect(0,top0*.52,W,top0*.07);c.fillRect(0,top0*.82,W,top0*.07);
+ dot(c,W*.9,top0*1.04,20,5,'rgba(30,50,20,.3)');c.fillStyle='#7f8b99';c.beginPath();const u=top0/80;c.moveTo(W*.9-15*u,top0*1.05-30*u);c.lineTo(W*.9+15*u,top0*1.05-30*u);c.lineTo(W*.9+11*u,top0*1.05);c.lineTo(W*.9-11*u,top0*1.05);c.fill();dot(c,W*.9,top0*1.05-30*u,15*u,4*u,'#bcd9ea');
+}
+function board(c,x,w,a,b,big){
+ c.fillStyle='#ffd34d';c.strokeStyle='#2b1420';c.lineWidth=2.5;const h=top0*.7;c.beginPath();c.roundRect(x,top0*.17,w,h,5);c.fill();c.stroke();
+ c.fillStyle='#2b1420';c.textAlign='center';const f=Math.max(9,h*.2);c.font=`800 ${f}px Figtree,sans-serif`;c.fillText(a,x+w/2,top0*.17+h*.3,w-8);
+ c.font=`400 ${h*.44}px "Dela Gothic One",Impact,sans-serif`;c.fillText(b,x+w/2,top0*.17+h*.82,w-8);
+}
+
+/* ---------- sound ---------- */
+let ac=null,snd=true,lastS=0;
+function tone(f0,f1,t,d,v,type){if(!snd||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+t;o.type=type;o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(f1,n+d);a.gain.setValueAtTime(.0001,n);a.gain.exponentialRampToValueAtTime(v,n+d*.25);a.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+d+.02)}
+function wheek(k=1){const n=performance.now();if(n-lastS<130)return;lastS=n;const f=(700+Math.random()*350)*k;tone(f,f*2.3,0,.17,.05,'triangle')}
+const horn=()=>[[330,0],[392,.35],[440,.7],[415,1.05],[392,1.4],[330,1.75],[294,2.3],[330,2.8]].forEach(([f,t])=>tone(f*.985,f,t,.5,.035,'sawtooth'));
+
+/* ---------- running the night ---------- */
+function setup(){
+ const acc=()=>pick(ACC),names=shuffle(TAIL.flatMap((t,i)=>shuffle(FIRST.map(f=>f+t))).slice(0,N));
+ sows=names.map(name=>({name,coat:rnd(COATS.length),acc:acc(),mood:Math.random()<.45?'flat':'open',preg:false,v:0,after:0,shut:0,blink:Math.random()*6,jx:Math.random()*2-1,jy:Math.random()*2-1,x:0,y:0,b:Math.random()*TAU}));
+ visits=preg=waste=since=runT=fastT=hold=stuck=0;beats=[];beat=null;nextGag=3.5;lastSow=null;announced=half=clip=clipHint=jazzed=false;cucs=3;measN={};snack=jazz=0;fx=[];trail=[];sign='412';
+ R.x=R.tx=-90;R.y=R.ty=H*.5;R.down=false;phase='idle';bub(null);$('end').hidden=true;$('pre').hidden=false;$('mid').hidden=$('skip').hidden=true;
+ $('cuc').textContent='Throw cucumber (3)';$('cuc').disabled=$('jazz').disabled=$('clip').disabled=false;layout();hud();
+ say(N===100?'100 females, and Randy will not stop until all of them are pregnant. They are having a lovely evening. It is 7:59pm.':'300 females, and Randy will not stop until 100 of them are pregnant. They are having a lovely evening. It is 7:59pm.');
+}
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function hud(){
+ $('h1').textContent=fmt(visits);$('h2').textContent=`${preg} / ${T}`;$('h3').textContent=fmt(waste);
+ const m=20*60+visits,d=Math.floor(m/1440),p=x=>String(x).padStart(2,'0');$('h4').textContent=`${DAYS[d%7]}${d>6?' wk '+(Math.floor(d/7)+1):''} ${p(Math.floor(m/60)%24)}:${p(m%60)}`;
+}
+const tired=()=>visits<60?0:visits<400?1:visits<1100?2:visits<3000?3:4;
+/* One visit. This is the whole model: random female, 9.1%, no memory. */
+function visit(){
+ const pool=clip?sows.filter(s=>!s.preg):sows,s=pick(pool);visits++;since++;s.v++;let win=false;
+ if(s.v===(N===100?12:5)&&Math.random()<.5)s.acc=pick(['disguise','box','sign']);
+ if(s.preg){waste++;s.after++}else if(Math.random()<P){s.preg=win=true;s.mood='flat';preg++;since=0;if(T===N&&preg===N-1)lastSow=sows.find(q=>!q.preg)}
+ return{s,win};
+}
+function go(s,snap){R.face=s.x>=R.x?1:-1;R.tx=s.x-R.face*size*.98;R.ty=s.y+size*.05;if(R.tx<size*.4){R.face=-1;R.tx=s.x+size*.98}if(R.tx>W-size*.4){R.face=1;R.tx=s.x-size*.98}if(snap){R.x=R.tx;R.y=R.ty}}
+const puff=(s,win)=>{if(fx.length<90)fx.push({x:s.x,y:s.y-size*.3,t:0,win,vx:(Math.random()-.5)*20})};
+function bub(b){
+ $('r').className='say'+(b&&b.r?' on':'');$('s').className='say';if(!b)return;
+ $('r').textContent=b.r||'';$('s').textContent=b.s||'';
+ if(b.who&&b.s){const m=document.createElement('small');m.textContent=b.who.name+(b.who.v>1?`, visit ${b.who.v}`:'');$('s').prepend(m)}
+}
+function start(b){beat=b;b.t=0;b.shown=!b.s;if(b.pre)b.pre();if(b.at&&!b.stay)go(b.at);bub(b);if(b.n)say(b.n);if(b.r)setTimeout(()=>wheek(.8),180)}
+function add(b){beats.push({dur:2.6,z:2.5,...b})}
+function release(){
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ phase='run';$('pre').hidden=true;$('mid').hidden=$('skip').hidden=false;sign='0';wheek();
+ add({n:'Randy has got in.',dur:1.5,z:1,pre(){R.tx=W*.12;R.ty=H*.55}});
+ FRESH.forEach((f,i)=>add({fresh:f,dur:i?2.7:3.1,n:['He opens with his name. It is the only thing he has prepared.','Each visit has a 9.1% chance of a pregnancy. The odds are not with him. Nor is anyone else.',null,null,'We will now speed this up, out of respect for everybody.'][i]}));
+}
+const dullest=()=>sows.reduce((a,b)=>b.v>a.v?b:a);
+function gag(){
+ const lone=lastSow&&!lastSow.preg;
+ if(lone){
+  stuck++;const l=lastSow;
+  if(stuck%2){const x=selfD(q=>!q.need||l.v>=q.need);return add({at:l,stay:true,who:l,s:x.s(l.v),z:2.9,dur:2.7,n:`Visits since Randy last achieved anything: ${fmt(since)}.`})}
+  const x=lastD(q=>!q.need||l.v>=q.need),o=pick(sows.filter(q=>q!==l));return add({at:o,who:o,r:x.r(l.name),s:x.s(),n:`There are ${N} guinea pigs in here. ${l.name} is one of them. This is the entire problem.`});
+ }
+ if(!half&&preg>=T/2){half=true;return add({at:dullest(),who:dullest(),r:pick(HELLO[tired()]),s:"Halfway?! He's only HALFWAY?",n:N===T?`Half of them are pregnant, so half of his visits are now pointless. It gets worse from here.`:`Half the target already. In a big enough crowd, not remembering anyone is almost a strategy.`,dur:3.2})}
+ if(!clipHint&&!clip&&waste>visits*.55&&T===N){clipHint=true;const w=dullest();return add({at:w,who:w,r:pick(HELLO[tired()]),s:"Has anyone got a clipboard?",n:'The females are asking for a clipboard. There is one below. It is up to you.',dur:3.4})}
+ if(clip){const w=pick(sows.filter(q=>!q.preg));return add({at:w,who:w,r:`Hello. I'm Randy. It says here you're ${w.name}.`,s:clipD(),n:narrC(),dur:3})}
+ const k=shuffle(['disguise','box','sign']).find(k=>(measN[k]||0)<2&&sows.some(q=>q.acc===k));
+ if(k&&Math.random()<.75){const w=pick(sows.filter(q=>q.acc===k)),x=meas[k]();measN[k]=(measN[k]||0)+1;return add({at:w,who:w,r:x.r,s:x.s(w.v),n:'The females have begun to take measures.',dur:3.4})}
+ const w=Math.random()<.6?dullest():pick(sows.filter(q=>q.v>1).concat(dullest())),x=again(q=>(!q.p||w.preg)&&w.v>1);
+ if(w.v<2)return;add({at:w,who:w,r:pick(HELLO[tired()]),s:x.s(w.v,w.name),n:narr(),dur:2.9});
+}
+function finish(quiet){
+ phase='wind';beats=[];const l=sows.find(s=>s===fin)||pick(sows);
+ if(quiet)return report();
+ for(let i=0;i<(calm?20:110);i++)fx.push({x:l.x,y:l.y,t:-Math.random()*.3,conf:pick(['#ff7a1a','#ffd34d','#fff','#e0447c','#2a78d6']),vx:(Math.random()-.5)*W*.6,vy:-Math.random()*H*.75,rot:Math.random()*6});
+ [0,.12,.24,.42].forEach((t,i)=>tone([523,659,784,1047][i],[523,659,784,1047][i]*1.01,t,.3,.05,'triangle'));
+ add({at:l,who:l,r:pick(HELLO[tired()]),s:T===N?"Oh, go on then.":"And that's a hundred. Can someone get the lights?",n:`Pregnancy number ${T}, after ${fmt(visits)} visits. It is over.`,dur:3});
+ add({at:l,stay:true,who:l,s:"He's asleep. Nobody move.",dur:2.6,n:'Randy rests.',pre(){R.down=true}});
+ add({at:l,stay:true,dur:1.5,z:3.1,n:'...'});
+ add({at:l,stay:true,who:l,r:"Hello. I'm Randy.",s:"NO.",dur:2.6,n:'...',pre(){R.down=false}});
+}
+let fin=null;
+function report(){
+ phase='done';beat=null;bub(null);hud();$('mid').hidden=$('skip').hidden=true;const w=dullest(),pct=Math.round(waste/visits*100),e=T/P,hrs=visits/60;
+ const rev=["Kept introducing himself.","Brief. Repeatedly.","Would have given zero stars but he was so pleased with himself.","Asked my name. Told him. Asked my name.","No complaints about the duration. Many about the frequency."];
+ const c=$('card');c.textContent='';const el=(t,x,p=c)=>{const n=document.createElement(t);n.textContent=x;p.append(n);return n};
+ el('h2',clip?`${fmt(visits)} visits, once someone gave him a clipboard`:`It took Randy ${fmt(visits)} visits to get ${T} females pregnant`);
+ const dl=el('dl','');const row=(a,b)=>{el('dt',a,dl);el('dd',b,dl)};
+ row(`${pct}%`,'of visits were to someone he had already made pregnant');
+ row(hrs>=48?`${(hrs/24).toFixed(1)} days`:`${hrs.toFixed(0)} hours`,'at one visit a minute, with no lunch');
+ row(fmt(w.v),`times he introduced himself to ${w.name}, the record`);
+ if(lastSow)row(fmt(lastSow.v),`visits to ${lastSow.name} before it finally took. She was last`);
+ if(!clip)row(`~${fmt(e)}`,'visits it would take on average if he could remember who he had met');
+ const q=el('blockquote',`★☆☆☆☆ “${pick(rev)}” `);el('b',w.name,q);
+ const r=el('div','');r.className='row';
+ const b1=el('button',clip?'Again, without the clipboard':'Release him again',r);b1.className='go';b1.id='re1';b1.onclick=()=>{setup();release()};
+ const b2=el('button',`Try ${N===100?300:100} females`,r);b2.id='re2';b2.onclick=()=>{herd(N===100?300:100);release()};
+ $('end').hidden=false;say(clip?'One clipboard did that. Remember this the next time someone says admin is boring.':'Randy has asked whether there is another enclosure.');$('pre').hidden=true;
+}
+
+/* ---------- frame ---------- */
+function step(dt){
+ for(const s of sows){s.blink-=dt;if(s.blink<0){s.blink=2+Math.random()*7;s.shut=.14}s.shut-=dt}
+ fx.forEach(f=>{f.t+=dt;if(f.t<0)return;if(f.conf){f.vy+=H*1.1*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=dt*5}else{f.y-=26*dt;f.x+=f.vx*dt}});fx=fx.filter(f=>f.t<(f.conf?3:.8));
+ let tz=1,tx=W/2,ty=H/2;jazz=Math.max(0,jazz-dt);
+ if(phase==='run'||phase==='wind'){
+  runT+=dt;
+  if(!beat&&beats.length){const b=beats.shift();
+   if(b.fresh){const{s,win}=visit();fin=win?s:fin;puff(s,win);Object.assign(b,{at:s,who:s,r:b.fresh.r,s:win?yes():s.v>1?`We've met. It was a minute ago.`:b.fresh.s})}
+   start(b)}
+  if(beat){
+   beat.t+=dt;if(beat.at){tz=W<500?Math.min(beat.z,2):beat.z;if(N>200)tz*=1.35;tx=(beat.at.x+(beat.stay&&!R.down?beat.at.x:R.tx))/2;ty=beat.at.y}
+   if(!beat.shown&&beat.t>(beat.r?.85:.15)){beat.shown=true;$('s').className='say on';wheek(1.1)}
+   if(beat.t>beat.dur){beat=null;bub(null);if(phase==='wind'&&!beats.length)report()}
+  }else if(phase==='run'){
+   if(snack>0){snack-=dt;if(snack<=0)say('The cucumber is gone. Randy remembers what he came for. It is the only thing he remembers.')}
+   else{
+    fastT+=dt;if(announced)loneT+=dt;const lone=lastSow&&!lastSow.preg,exp=N===T?5700:1330,cap=clip?55:exp/17,rate=lone&&!clip?Math.min(420,announced?35*Math.pow(1.3,loneT):60):Math.min(cap,7*Math.pow(1.38,fastT));
+    if(lone&&!announced&&!clip){announced=true;loneT=0;const l=lastSow;add({at:l,stay:true,who:l,s:"Oh, he'll never find me.",z:3,dur:3.4,n:`${N-1} down, one to go. Her name is ${l.name}. She has not moved all night.`});nextGag=fastT+1.4}
+    else{
+     hold+=rate*dt;let k=0,last=null;
+     while(hold>=1&&preg<T){hold--;const v=visit();last=v.s;if(v.win){fin=v.s;puff(v.s,true);wheek(1.5)}else if(k++<4)puff(v.s,false);if(lastSow&&!announced&&!clip)break}
+     if(last){go(last);if(!calm)trail.push({x:R.tx,y:R.ty,t:0})}
+     if(preg>=T)finish();
+     else if(fastT>nextGag){nextGag=fastT+(lone?2.2:3.6);gag()}
+    }
+   }
+  }
+ }
+ const e=1-Math.exp(-dt*(beat?9:26)),z=1-Math.exp(-dt*5);R.x+=(R.tx-R.x)*e;R.y+=(R.ty-R.y)*e;R.hop+=dt*(Math.hypot(R.tx-R.x,R.ty-R.y)>3?16:3);
+ if(calm)tz=Math.min(tz,1.6);const hw=W/2/tz,hh=H/2/tz;tx=Math.min(W-hw,Math.max(hw,tx));ty=Math.min(H-hh,Math.max(hh,ty));cam.x+=(tx-cam.x)*z;cam.y+=(ty-cam.y)*z;cam.z+=(tz-cam.z)*z;
+ trail.forEach(t=>t.t+=dt);trail=trail.filter(t=>t.t<.35).slice(-24);
+}
+function draw(now){
+ const z=cam.z,s0=D*z;g.setTransform(1,0,0,1,0,0);g.fillStyle='#6fb84f';g.fillRect(0,0,cv.width,cv.height);g.setTransform(s0,0,0,s0,(W/2-cam.x*z)*D,(H/2-cam.y*z)*D);
+ g.drawImage(bg,0,0,W,H);board(g,W*.05,Math.min(W*.26,190),'NO RANDY BEYOND','THIS POINT');board(g,W*.42,Math.min(W*.3,200),'DAYS SINCE LAST RANDY',sign);
+ if(trail.length>1){g.lineCap='round';for(let i=1;i<trail.length;i++){g.strokeStyle=`rgba(255,255,255,${.5*(1-trail[i].t/.35)})`;g.lineWidth=size*.09;g.beginPath();g.moveTo(trail[i-1].x,trail[i-1].y);g.lineTo(trail[i].x,trail[i].y);g.stroke()}}
+ const k=size/140,q=N>200?1.22:1.12;let drawn=false;
+ const rand=()=>{drawn=true;const hop=calm||R.down?0:Math.abs(Math.sin(R.hop))*size*.09;g.save();g.translate(R.x,R.y-hop);g.scale(k*1.38*R.face,k*1.38);if(R.down){g.rotate(Math.PI);g.translate(0,-10)}pig(g,{coat:1,randy:true,stage:phase==='idle'?0:tired(),tired:visits>1100,clip,mood:R.down?'shut':snack>0?'shut':visits>1100?'wide':'open',acc:'none'});g.restore()};
+ const near=beat&&beat.at;
+ for(const s of sows){
+  if(near===s)continue;if(!drawn&&!near&&R.y<s.y)rand();
+  const by=calm?0:Math.sin(now/500+s.b)*size*.012,face=near===s?(R.x>s.x?1:-1):s.jx>0?1:-1;g.save();g.translate(s.x,s.y+by);g.scale(face,1);
+  {const im=sprite(spec(s),face);g.drawImage(im,-80*k*q,-90*k*q,170*k*q,140*k*q)}
+  g.restore();
+ }
+ /* During a conversation everyone else is dimmed and the two of them are on top. */
+ if(near){const a=Math.min(1,beat.t*4);g.fillStyle=`rgba(43,20,32,${.5*a})`;g.fillRect(0,0,W,H);const s=near,f=R.x>s.x?1:-1;
+  g.fillStyle=`rgba(255,236,170,${.34*a})`;g.beginPath();g.ellipse((beat.stay&&!beat.r&&!R.down?s.x:(s.x+R.x)/2),s.y+size*.12,size*1.35,size*.5,0,0,TAU);g.fill();
+  if(!beat.stay||beat.r||R.down)rand();drawn=true;g.save();g.translate(s.x,s.y);g.scale(f*k*q*1.1,k*q*1.1);flip=f;pig(g,spec(s));flip=1;g.restore()}
+ if(!drawn)rand();
+ if(snack>0){g.save();g.translate(R.x+R.face*size*.75,R.y+size*.1);g.rotate(-.3);g.scale(Math.min(1,snack/2+.2),1);g.fillStyle='#2f7d32';g.beginPath();g.roundRect(-size*.4,-size*.11,size*.8,size*.22,size*.1);g.fill();dot(g,-size*.36,0,size*.05,size*.09,'#d9f0b4');g.restore()}
+ for(const f of fx){if(f.t<0)continue;if(f.conf){g.save();g.translate(f.x,f.y);g.rotate(f.rot);g.fillStyle=f.conf;g.fillRect(-4,-2.5,8,5);g.restore();continue}
+  g.globalAlpha=1-f.t/.8;if(f.win)heart(f.x,f.y,size*.2);else{g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(f.x,f.y,size*(.08+f.t*.22),0,TAU);g.stroke()}g.globalAlpha=1}
+ if(lastSow&&!lastSow.preg&&phase==='run'){const p=calm?0:Math.sin(now/180)*4;g.fillStyle='#ff7a1a';g.strokeStyle='#2b1420';g.lineWidth=2;g.beginPath();const x=lastSow.x,y=lastSow.y-size*.42+p,a=size*.16;g.moveTo(x,y);g.lineTo(x-a,y-a*1.5);g.lineTo(x+a,y-a*1.5);g.closePath();g.fill();g.stroke()}
+ g.setTransform(D,0,0,D,0,0);
+ const h=(20+visits/60)%24,night=calm?.1:.2+.18*Math.cos((h-1)/24*TAU);if(phase!=='idle'&&phase!=='done'&&!near){g.fillStyle=`rgba(24,18,70,${Math.max(0,night)*(jazz?1.5:1)})`;g.fillRect(0,0,W,H)}
+ if(jazz>0){const c=['255,122,26','224,68,124','255,211,77','74,168,232'];for(let i=0;i<14;i++){const a=calm?i:now/1400+i*1.7;dot(g,W/2+Math.cos(a)*W*(.12+i*.028),H/2+Math.sin(a*1.3)*H*.42,26,18,`rgba(${c[i%4]},.4)`)}}
+ if(beat){place($('r'),R.x,R.y,-1);if(beat.at)place($('s'),beat.at.x,beat.at.y,beat.r?1:-1)}
+}
+function heart(x,y,s){g.fillStyle='#e0447c';g.beginPath();g.moveTo(x,y+s*.7);g.bezierCurveTo(x-s*1.3,y-s*.2,x-s*.6,y-s,x,y-s*.3);g.bezierCurveTo(x+s*.6,y-s,x+s*1.3,y-s*.2,x,y+s*.7);g.fill();g.strokeStyle='#fff';g.lineWidth=1.5;g.stroke()}
+function place(e,x,y,dir){const z=cam.z,sx=(x-cam.x)*z+W/2,sy=(y-cam.y)*z+H/2,w=e.offsetWidth,h=e.offsetHeight,gap=size*z*(dir<0&&beat.at&&beat.at.acc==='sign'?.74:.52);
+ const px=Math.max(8,Math.min(W-w-8,sx-w/2)),py=Math.max(6,Math.min(H-h-6,dir<0?sy-gap-h:sy+gap*.8));e.style.transform=`translate(${px}px,${py}px)`}
+let prev=0,hudT=0,SPEED=1;
+function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;for(let i=0;i<SPEED;i++)if(phase!=='done'||fx.length)step(dt);draw(now);if(now-hudT>60){hudT=now;hud()}requestAnimationFrame(frame)}
+
+/* ---------- controls ---------- */
+function herd(n){N=n;T=100;$('n100').setAttribute('aria-pressed',n===100);$('n300').setAttribute('aria-pressed',n===300);setup()}
+$('go').onclick=release;$('n100').onclick=()=>herd(100);$('n300').onclick=()=>herd(300);
+$('snd').onclick=e=>{snd=!snd;e.currentTarget.setAttribute('aria-pressed',snd);e.currentTarget.textContent=snd?'Squeaks on':'Squeaks off'};
+$('cuc').onclick=()=>{if(phase!=='run'||snack>0||!cucs)return;cucs--;$('cuc').textContent=cucs?`Throw cucumber (${cucs})`:'No cucumber left';$('cuc').disabled=!cucs;beat=null;bub(null);snack=4;for(const s of sows)if(Math.random()<.3)puff(s,true);
+ say(['Cucumber. For four whole seconds, nobody is introduced to anybody.','More cucumber. The females describe it as the best part of the evening.','The last cucumber. Several females have proposed to it.'][2-cucs])};
+$('jazz').onclick=()=>{if(phase!=='run'||jazzed)return;jazzed=true;$('jazz').disabled=true;jazz=11;horn();const w=pick(sows);beats.unshift({at:w,who:w,r:"Hello. I'm Raaandy.",s:"Who touched the lights?",n:'Somebody has put on smooth jazz. The chance of a pregnancy is still exactly 9.1%.',dur:3.4,z:2.5});if(beat)beat.t=beat.dur};
+$('clip').onclick=()=>{if(phase!=='run'||clip)return;$('clip').disabled=true;const w=dullest();beats=beats.filter(b=>b.fresh).length>3?[]:beats.filter(()=>false);
+ beats.push({at:w,who:w,r:"Oh.",s:"There it is.",n:`Randy has been handed a list of who is already pregnant. He is reading it. ${waste>20?`He is finding out about ${fmt(waste)} of tonight's visits.`:'He is moving his lips.'}`,dur:4,z:2.9,pre(){clip=true}});if(beat)beat.t=beat.dur;fastT=2;nextGag=4.5};
+$('skip').onclick=()=>{if(phase==='wind'){beats=[];return report()}if(phase!=='run')return;while(preg<T)visit();finish(true)};
+st.addEventListener('click',e=>{
+ if(beat&&beat.t>.5){beat.t=beat.dur;return}
+ if(phase!=='idle')return;const b=st.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,s=sows.reduce((a,q)=>Math.hypot(q.x-x,q.y-y)<Math.hypot(a.x-x,a.y-y)?q:a);
+ say(`${s.name}. ${pick(['Single. Thriving.','Likes hay. Dislikes surprises.','Has plans this evening. They are hay.','Heard a noise by the fence. Is choosing to ignore it.','Has never met a Randy and assumes she never will.','Moved here for the quiet.'])}`)});
+const ro=new ResizeObserver(()=>{if(st.clientWidth!==W||st.clientHeight!==H)layout()});ro.observe(st);
+herd(100);requestAnimationFrame(frame);
+if(document.fonts)document.fonts.ready.then(()=>cache.clear());
+window.__randy={set speed(v){SPEED=v},get acc(){return sows.reduce((a,s)=>(a[s.acc]=(a[s.acc]||0)+1,a),{})},get s(){return{phase,visits,preg,waste,sum:sows.reduce((a,b)=>a+b.v,0),beat:beat&&{r:beat.r,s:beat.s},last:lastSow&&lastSow.name}}};
+}
+</script>
+</body>
+</html>

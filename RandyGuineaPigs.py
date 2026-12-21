@@ -1,304 +1,238 @@
-# streamlit_app.py
-
-import streamlit as st
-import pandas as pd
-import numpy as np
+import inspect
 import random
-import time
+from html import escape
+from pathlib import Path
 
-import matplotlib.pyplot as plt
-import seaborn as sns
+import numpy as np
+import pandas as pd
+import streamlit as st
 
-# --- Simulation Functions ---
-def simulate_matings(n_females=10, target_pregnancies=1, 
-                     pregnancy_chance=0.091, pregnant_chance=0.0):
-    """
-    Simulates a guinea pig lovefest until a set number of pregnancies occur.
+from randy import certificate, charts, sim, words
 
-    Parameters:
-    - n_females (int): Number of lady pigs available for romancing.
-    - target_pregnancies (int): How many successful snuggles should lead to pregnancies.
-    - pregnancy_chance (float): Chance of baby-making success with an unpregnant pig.
-    - pregnant_chance (float): Chance of impregnating a pig who’s already preggers (typically zero).
+BLOG = "https://blog.vvsor.nl/2025/05/maths-for-matings-guinea-pig-gone-viral/"
+NEWS = "https://itv.com/news/2014-06-06/guinea-pig-to-become-father-to-400-after-breaking-into-female-enclosure/"
 
-    Returns:
-    - dict: A record of each female's total snuggle sessions, split by pregnancy status.
-    """
-    knocked_up = set()
-    shag_stats = {
-        sow: {'total': 0, 'while_pregnant': 0, 'while_unpregnant': 0}
-        for sow in range(n_females)
-    }
+st.set_page_config(page_title="Guinea Pig Shagging Simulator", page_icon="🐹", layout="wide",
+                   initial_sidebar_state="collapsed")
+st.html("""<style>
+.stMainBlockContainer{max-width:1180px;padding-top:3.2rem}
+h1{font-size:clamp(2rem,5vw,3.3rem)!important;line-height:1.05!important;text-wrap:balance;padding-bottom:.4rem!important}
+h2{font-size:clamp(1.5rem,3.4vw,2.2rem)!important;line-height:1.1!important;text-wrap:balance;padding-top:2.6rem!important}
+.stMarkdown p,.stMarkdown li{font-size:1.06rem;line-height:1.55;max-width:70ch}
+.stMarkdown a{text-decoration:underline}
+[data-testid=stVegaLiteChart]{background:#fff;border-radius:14px;overflow:hidden}
+[data-testid=stCaptionContainer]{opacity:1!important;color:#5e3a4a!important}[data-testid=stCaptionContainer] p{color:inherit!important;opacity:1!important}
+.says{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.says figure{margin:0;background:#fff;border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;justify-content:space-between}
+.says blockquote{margin:0;font-size:1.14rem;line-height:1.45}.says figcaption b{font-weight:800}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));background:#2b1420;color:#fff;border-radius:14px}
+.big div{padding:18px 22px;font-size:1.02rem;line-height:1.35}
+.big b{display:block;font:400 clamp(2rem,4.5vw,3rem)/1.1 "Dela Gothic One",Impact,sans-serif}
+</style>""")
 
-    while len(knocked_up) < min(target_pregnancies, n_females):
-        lucky_sow = random.randint(0, n_females - 1)
-        already_preggers = lucky_sow in knocked_up
-        conception_odds = pregnant_chance if already_preggers else pregnancy_chance
 
-        shag_stats[lucky_sow]['total'] += 1
-        if already_preggers:
-            shag_stats[lucky_sow]['while_pregnant'] += 1
-        else:
-            shag_stats[lucky_sow]['while_unpregnant'] += 1
+@st.cache_data(show_spinner=False)
+def nights(population, target, simulations, chance):
+    return sim.run_simulations(population, target, simulations, chance, seed=population)
 
-        if not already_preggers and random.random() < conception_odds:
-            knocked_up.add(lucky_sow)
 
-    return shag_stats
+@st.cache_data(show_spinner=False)
+def queue(population, target, chance):
+    return sim.simulate_queue(population, target, chance, seed=1)
 
-@st.cache_data(show_spinner=True)
-def run_simulations(n_females=10, target_pregnancies=1, simulations=100, 
-                    pregnancy_chance=0.091, pregnant_chance=0.0):
-    """
-    Runs the guinea pig mating simulation multiple times to analyze snuggle stats.
 
-    Parameters:
-    - n_females (int): Number of female guinea pigs per simulation.
-    - target_pregnancies (int): Baby bumps required to end each mating spree.
-    - simulations (int): Total number of times we run the guinea pig dating experiment.
-    - pregnancy_chance (float): Probability of pregnancy if unpregnant.
-    - pregnant_chance (float): Probability of pregnancy if already pregnant (should be zero).
+@st.cache_data
+def pen():
+    page = Path(__file__).with_name("randy").joinpath("pen.html").read_text(encoding="utf-8")
+    return page.replace("<script>", "<script>window.RANDY_EMBED=true</script><script>", 1)
 
-    Returns:
-    - pd.DataFrame: A log of piggy passion across all simulations.
-    """
-    all_matings = []
 
-    for sim in range(simulations):
-        session_log = simulate_matings(
-            n_females=n_females,
-            target_pregnancies=target_pregnancies,
-            pregnancy_chance=pregnancy_chance,
-            pregnant_chance=pregnant_chance
-        )
+def one_night(population, target, chance, seed):
+    night = sim.simulate_matings(population, target, chance, np.random.default_rng(seed))
+    return night, [sim.file_on(i, night) for i in range(population)]
 
-        for sow_id, stats in session_log.items():
-            all_matings.append({
-                'Simulation': sim,
-                'Female': sow_id,
-                'Mating Count': stats['total'],
-                'Shagged while Pregnant': stats['while_pregnant'],
-                'Shagged while not Pregnant': stats['while_unpregnant']
-            })
 
-    return pd.DataFrame(all_matings)
+# --- The evening itself ---
+st.title("Guinea Pig Shagging Simulator")
+st.markdown(f"""
+One male guinea pig. A great many females. Each visit has a 9.1% chance of a pregnancy, and Randy cannot remember
+a single face. The maths is from [Caroline Jagtenberg's gloriously randy blog post]({BLOG}). She told Randy's side.
+**This is the females' side.** They have notes.
+""")
+st.iframe(pen(), height="content")
 
-# --- Streamlit UI ---
-st.title("🐹 Guinea Pig Shagging Simulator")
+# --- The inquiry ---
+st.header("The official inquiry")
 st.markdown("""
-Welcome to the **Guinea Pig Shagging Simulator**, a playful yet statistically inspired app that lets you explore the surprising dynamics of rodent reproduction.
-
-This project was sparked by a delightfully randy blog post by [Caroline Jagtenberg](https://blog.vvsor.nl/author/carolinejagtenberg/), an accomplished mathematical mind and occasional humorist. Her recent piece — _“Maths for Matings: Guinea Pig Gone Viral”_ — takes a cheeky look at Randy, a rather prolific male guinea pig with a single-minded mission. 
-
-[Go and read that first if you have not yet done so!](https://blog.vvsor.nl/2025/05/maths-for-matings-guinea-pig-gone-viral/).
-
-While Caroline’s take is undeniably hilarious, it focused heavily on the **male perspective**: the valiant efforts of one shag-happy rodent. But what about the **females**? Surely being on the receiving end of this randy rampage isn't effortless — especially when the shags keep coming *even after* pregnancy.
-
-This app was developed after Streamlit had sat on my "to explore" list for over a year. Caroline’s blog was the push I needed to dive in — and to rebalance the narrative. You see, in a truly **randy situation**, it’s not just the male driving the data. The females endure their own statistical journey — and now, you can stimulate (ah, crap a typo) it.
-
-Use the controls in the sidebar to experiment with population size, pregnancy probabilities, and explore what happens when you start asking: _How many shags does it take?_ And more importantly: _What do the females go through in the process?_
-            
-Click on **Run Simulation** to find out!
-
-Enjoy!
+One night proves nothing except that somebody should have shut the gate. So we released Randy again. And again.
+Every night below is a full simulation, and you can change the conditions, which is more than the females could.
 """)
 
-# Sidebar Inputs
-st.sidebar.header("Simulation Parameters")
-population_sizes = st.sidebar.multiselect(
-    "Select Population Sizes", [50, 100, 200, 300, 400], default=[100, 300]
-)
-simulations = st.sidebar.slider("Number of Simulations", 10, 500, 100, step=10)
-target_pregnancies = st.sidebar.number_input("Target Pregnancies", 1, 500, 100)
-pregnancy_chance = st.sidebar.slider("Pregnancy Chance", 0.01, 0.5, 0.091, 0.005)
+with st.form("conditions", border=False):
+    a, b, c, d = st.columns(4)
+    populations = a.multiselect("Herd sizes to compare", [50, 100, 200, 300, 400], default=[100, 300])
+    target = b.number_input("Pregnancies before Randy stops", 1, 400, 100)
+    chance = c.slider("Chance per visit (%)", 1.0, 50.0, 9.1, 0.1) / 100
+    simulations = d.slider("Nights to simulate", 10, 500, 200, step=10)
+    if st.form_submit_button("Release Randy again", type="primary"):
+        st.session_state.night = random.randrange(10**9)
 
-pun_messages = [
-    "Crunching numbers... grip your hay bales, it's mating math madness 🌾💘",
-    "Running simulations... this might get uncomfortably squeaky 🐹📊",
-    "Breeding statistics... let’s get this squeak show on the road 🐾",
-    "Simulating rodent romance... it’s a statistical squeakquel! 🐹💕📈",
-    "Generating piggy passion plots... hope you're ready for some randy data 🐖🔥",
-    "Processing reproductive probabilities... please squeak quietly 🤫📊",
-    "From snuggle to scatterplot... the love data is loading 💘➡️📈",
-    "Lettuce begin the simulations... this data's about to multiply 🥬🐹",
-    "Pregnancy projections in progress... squeak and ye shall receive 🐹📉",
-    "Statistical fur-play incoming... hang onto your woodchips! 🪵📊",
-    "Randy's on the prowl... brace yourself for some statistical seduction 💋📈",
-    "The data's hot and bothered... calculating maximum squeak velocity 🔥🐹",
-    "Simulating high-frequency snuggling... no cuddle left behind 😈🐾",
-    "Booting up Randy's love engine... friction may occur 💨💘",
-    "Stand back — this simulation contains scenes of statistical intimacy 🛏️📊",
-    "Deploying pheromone protocols... expect elevated shag rates 🚨🐹",
-    "Guinea pig nightlife detected... calculating reproductive fallout 🌙🥂",
-    "Randy’s going full Monte Carlo... and full monte everything else too 😳🎲",
-    "Snuggle load: 99%... estimating impact on fur and fertility 🧪🐹"
-]
+if not populations:
+    st.info("No females, no inquiry. Pick at least one herd size. Randy is waiting by the gate.")
+    st.stop()
 
-if st.sidebar.button("Run Simulation"):
-    message1, message2, message3 = random.sample(pun_messages, 3)
-    st.write(message1)
-    time.sleep(2)
-    st.write(message2)
-    time.sleep(2)
-    st.write(message3)
-    time.sleep(3)
+populations = sorted(populations)
+with st.spinner(random.choice(words.PUNS)):
+    df = pd.concat([nights(p, target, simulations, chance) for p in populations], ignore_index=True)
 
-    frames = []
-    for pop in population_sizes:
-        df = run_simulations(
-            n_females=pop,
-            target_pregnancies=target_pregnancies,
-            simulations=simulations,
-            pregnancy_chance=pregnancy_chance
-        )
-        df['Population'] = pop
-        frames.append(df)
+small, large = populations[0], populations[-1]
+goal = min(target, small)
+short = [p for p in populations if p < target]
+if short:
+    st.info(f"You asked for {target} pregnancies from a herd of {', '.join(map(str, short))}. "
+            "Randy is keen, but he can't do that. In that herd he stops when everybody is pregnant.")
 
-    mate_df = pd.concat(frames, ignore_index=True)
+totals = df.groupby(["Population", "Simulation"])["Mating Count"].sum()
+mean_total = totals.groupby("Population").mean()
+wasted = (df.groupby("Population")["Shagged while Pregnant"].sum()
+          / df.groupby("Population")["Mating Count"].sum())
+per_female = df.groupby("Population")["Mating Count"].mean()
 
-    melted_df = mate_df.melt(
-        id_vars=['Population','Simulation', 'Female'],
-        value_vars=['Shagged while Pregnant', 'Shagged while not Pregnant'],
-        var_name='Mating Type',
-        value_name='Shag_counts'
-    )
+st.html(f"""<div class="big">
+<div><b>{mean_total[small]:,.0f}</b>visits on an average night with {small} females</div>
+<div><b>{wasted[small]:.0%}</b>of those were to someone already pregnant. By him</div>
+<div><b>{mean_total[small] / 60 / 24:,.1f} days</b>at one visit a minute. No lunch. No reflection</div>
+</div>""")
 
-    frequency_table = (
-        melted_df
-        .groupby(['Population','Simulation', 'Mating Type', 'Shag_counts'])
-        .size()
-        .reset_index(name='Num Females')
-    )
-
-    st.subheader("🧮 Evaluation of Shagging Reproduction")
-    st.markdown("""
-    Ok, first things first. We need to see if we can reproduce the analysis of Caroline with these functions. 
-    Caroline used a pregnancy chance of 9.1% (0.091) and contrasted a population of 100 and 300 Guinea Pigs with Randy needing to impregnate 100 females before Caroline stopped him and the simulation (because Randy doesn't quit. Ever.).
-    The results Caroline found that, in order to get 100 pregnant guinea pics, 1330 shags were needed for a population of 300 females while 5700 shags were needed for a population of 100 Guinea Pigs.
-    See for yourself if you think these simulations are close enough to her results.   
-    """)
-
-    mean_attempts = (mate_df
-                     .groupby(['Simulation','Population'])
-                     ['Mating Count'].sum().reset_index()
-                     .groupby(['Population']).mean().reset_index()
-                     .drop('Simulation', axis=1)
-                     .rename(columns={'Mating Count': 'Mean Shagging Attempts'})
-                     .set_index('Population')
-    )
-    st.dataframe(mean_attempts)
-
-    st.subheader("📊 Total Shagging Attempts per Population")
-    st.markdown("""
-    One interesting realization when looking at the data is the difference in the underlying distribution when taking a population of 100 or 300 females.
-    When you look below you can see that the required shags to get to 100 pregnancies in the case of a population of 100 femaly Guinies is wild.
-    Each simulation with a population of 100 produces widely varying numbers on the amount of shags needed to reach 100 pregnancies.     
-    """)
-
-    agg_df = mate_df.groupby(['Simulation', 'Population'])['Mating Count'].sum().reset_index()
-    fig2, ax2 = plt.subplots(figsize=(10, 6))
-    sns.histplot(data=agg_df, x='Mating Count', hue='Population', bins=50, alpha=0.6, ax=ax2)
-    ax2.set_title('Distribution of Shagging Attempts')
-    ax2.set_xlabel('Shagging Attempts')
-    ax2.set_ylabel('Shagging Attempt Frequency')
-    st.pyplot(fig2)
-
-    st.subheader("📊 Histogram of Shag Count per Female")
-    st.markdown("""
-    So, let's have a more detailed look at the females in the simulation. 
-    How often did a female get shagged? What a clear difference between the different populations!
-    """)
-
-    for pop in mate_df['Population'].unique():
-        st.markdown(f"**Population {pop} Females**") 
-        fig, ax = plt.subplots(figsize=(10, 6))
-        subset = mate_df[mate_df['Population'] == pop]
-        sns.histplot(
-            data=subset,
-            x='Mating Count',
-            bins=50,
-            kde=False,
-            ax=ax
-        )
-        ax.set_title(f"Distribution of Shag Counts per Female — Population {pop}")
-        ax.set_xlabel("Number of Shags per Female")
-        ax.set_ylabel("Frequency of a Female with a certain number of Shags")
-        st.pyplot(fig)
-
-    st.subheader("📈 Distribution of Guinea Pig Shagging before and after getting Pregnate ([Yes yes, pregante! 📺](https://www.youtube.com/watch?v=EShUeudtaFg))")
-    st.markdown("""
-    Apparently, getting randy with a small population of females asks much more of that small population, especially if the requirement is to get all of your fellow females pregnant!
-    It is quite simple when you think about it. Once most of the females are pregnant it is quite hard to shag a female that is not pregnant.
-    There are probably other biological factors like hormones and stuff that will make sure a still-to-be-pregnant female finds a shag more easily than her pregnant buddies. But not in this simulation.
-
-    Therefore, let's have a look at the distribution of pregnant females having a shag. 
-    """)
-    
-    for pop in frequency_table['Population'].unique():
-        st.markdown(f"**Population {pop} Females**")
-        fig, ax = plt.subplots(figsize=(10, 6))
-        subset = frequency_table[frequency_table['Population'] == pop]
-        sns.lineplot(data=subset,
-                    x='Shag_counts',
-                    y='Num Females',
-                    hue='Mating Type',
-                    errorbar='ci',
-                    ax=ax)
-        ax.set_title(f"Distribution of Shag Counts by Type — Population {pop}")
-        ax.set_xlabel("Number of Shags")
-        ax.set_ylabel("Frequency")
-        st.pyplot(fig)
-    
-    st.subheader("Closing the simulation")
-    st.markdown("""  
-    Randy had a hard time to impregnate 100 females in a population of 100 females, but females also had a ... time. (I don't know what the right wording is here)
-    Clearly, everything is chill when you have many more female buddies than the pregnancy requirement made up by Mr. or Ms. experimentor. Feel free to play around with the variables such as Population Size and Pregnancy Chance when choosing to run the simulation again.
-    I hope you had fun, because I know I did :)
-                
-    <small><em>Curious about the code? Click on the button below to investigate.</em></small>
-    """, unsafe_allow_html=True)
-
-    with st.expander("💡 **Click here** for more information on how these guinea pig shenanigans are coded"):
-        st.markdown("""
-        This app simulates guinea pig shagging sessions until a target number of pregnancies is achieved. Two functions do the heavy lifting:
-
-        - `simulate_matings(...)`: simulates one round of shagging and returns snuggle stats per female.
-        - `run_simulations(...)`: runs the above multiple times to provide meaningful distributions.
-
-        Here's how the functions are structured:
-        ```python
-        def simulate_matings(n_females=10, target_pregnancies=1, 
-                        pregnancy_chance=0.091, pregnant_chance=0.0):
-            ""
-            Simulates a guinea pig lovefest until a set number of pregnancies occur.
-            
-            Parameters:
-            - n_females (int): Number of lady pigs available for romancing.
-            - target_pregnancies (int): How many successful snuggles should lead to pregnancies.
-            - pregnancy_chance (float): Chance of baby-making success with an unpregnant pig.
-            - pregnant_chance (float): Chance of impregnating a pig who's already preggers (typically zero).
-            
-            Returns:
-            - dict: A record of each female's total snuggle sessions, split by pregnancy status.
-            ""
-
-        @st.cache_data(show_spinner=True)
-        def run_simulations(n_females=10, target_pregnancies=1, simulations=100, 
-                            pregnancy_chance=0.091, pregnant_chance=0.0):
-            ""
-            Runs the guinea pig shagging simulation multiple times to analyze snuggle stats.
-
-            Parameters:
-            - n_females (int): Number of female guinea pigs per simulation.
-            - target_pregnancies (int): Baby bumps required to end each shagging spree.
-            - simulations (int): Total number of times we run the guinea pig dating experiment.
-            - pregnancy_chance (float): Probability of pregnancy if unpregnant.
-            - pregnant_chance (float): Probability of pregnancy if already pregnant (should be zero).
-
-            Returns:
-            - pd.DataFrame: A log of piggy passion across all simulations.
-            ""
-        ```""")
-
+st.header("First, can we reproduce Caroline?")
+st.markdown("*(Her results. Can we reproduce her results.)*")
+if (chance, target) == (0.091, 100) and {100, 300} <= set(populations):
+    st.markdown(f"""
+She found that 100 pregnancies take about **5,700** visits in a herd of 100, and about **1,330** in a herd of 300.
+We get **{mean_total[100]:,.0f}** and **{mean_total[300]:,.0f}**. Science works. Randy also works, and will not stop.
+""")
 else:
-    st.info("Use the sidebar to configure and run the simulation.")
+    st.markdown("""
+She used a 9.1% chance per visit and 100 pregnancies, and got about **5,700** visits for a herd of 100 and **1,330**
+for a herd of 300. You have changed the settings, so you're on your own now. Like Randy. Unlike the females.
+""")
+st.markdown("But look at the spread. The average night is bad. The unlucky nights are a lifestyle.")
+for chart in charts.total_visits(df):
+    st.altair_chart(chart)
+
+worst = totals[small].max()
+each = sim.expected_visits_per_pregnancy(small, target, chance)
+if len(each) > 1:
+    st.header("It's always the last one")
+    share = each[-1] / each.sum()
+    st.markdown(f"""
+The first pregnancy takes about {each[0]:,.0f} visits. The last takes about **{each[-1]:,.0f}**{
+    f", which is {share:.0%} of the whole night spent on one female" if small <= target else ""}. She isn't hiding.
+He just keeps walking past her to introduce himself to somebody he has already met.
+
+Mathematicians call this the *coupon collector's problem*. Try not to picture the coupons.
+""")
+    st.caption(f"Herd of {small}. Exact averages, no simulation needed. Our unluckiest simulated night took {worst:,} visits.")
+    st.altair_chart(charts.effort(each))
+
+st.header("What the females went through")
+if wasted[small] > 0.5:
+    st.markdown(f"""
+In a herd of {small}, the average female got **{per_female[small]:.0f} visits**, and most of them came when she was
+already [pregante](https://www.youtube.com/watch?v=EShUeudtaFg). There was nothing left to achieve. He came anyway.
+""")
+else:
+    st.markdown(f"""
+In a herd of {small}, the average female got **{per_female[small]:.0f} visits**, and {wasted[small]:.0%} of all visits
+were to somebody already [pregante](https://www.youtube.com/watch?v=EShUeudtaFg). By Randy's standards, that's focus.
+""")
+st.altair_chart(charts.before_and_after(df))
+if len(populations) > 1:
+    st.markdown(f"""
+With {large} females the average drops to **{per_female[large]:.1f}**. The lesson is an old one:
+bring friends. Bring loads of friends. Stand behind them.
+""")
+for chart in charts.visits_per_female(df):
+    st.altair_chart(chart)
+
+# --- Witnesses ---
+st.header("The witnesses")
+seed = st.session_state.setdefault("night", 1)
+witness_herd = small
+night, files = one_night(witness_herd, target, chance, seed)
+st.markdown(f"One simulated night, {witness_herd} females, {night['total']:,} visits. The numbers are real. "
+            "The guinea pigs have asked us to say that the names are too.")
+cards = "".join(
+    f"<figure><blockquote>“{escape(text)}”</blockquote><figcaption><b>{escape(name)}</b><br>{role}</figcaption></figure>"
+    for name, role, text in words.witnesses(files, chance, np.random.default_rng(seed)))
+st.html(f'<div class="says">{cards}</div>')
+if st.button("Call the witnesses from another night"):
+    st.session_state.night = random.randrange(10**9)
+    st.rerun()
+
+# --- You ---
+st.header("Which guinea pig would you have been?")
+st.markdown("Type your name and we'll put you in the enclosure for one night. There's a certificate. "
+            "Do a friend. Do your boss.")
+left, right = st.columns([2, 1], vertical_alignment="bottom")
+name = left.text_input("Your name", placeholder="e.g. Caroline", max_chars=40).strip()
+herd = right.selectbox("Your enclosure", populations, format_func=lambda p: f"{p} females")
+if name:
+    # Seeded by name, so the same person always has the same terrible evening.
+    you = np.random.default_rng([herd, target, round(chance * 1000), *name.casefold().encode()])
+    mine = sim.file_on(0, sim.simulate_matings(herd, target, chance, you))
+    title, small_print = words.verdict(mine, chance, min(target, herd))
+    st.iframe(certificate.page(name, title, small_print, mine, min(target, herd), int(you.integers(8)),
+                               str(you.choice(["glasses", "pearls", "bow", "curlers", "tea", "disguise"]))),
+              height="content")
+    st.caption("The same name always gets the same night. You can't re-roll this. Nor could they.")
+
+# --- Proposals ---
+st.header("What could have been done")
+options = pd.DataFrame({
+    "proposal": ["Do nothing", "Form an orderly queue", "“Do not disturb” signs", "Give him a clipboard"],
+    "visits": [sim.expected_visits(small, target, chance), queue(small, target, chance),
+               sim.expected_visits(small, target, chance, sim.SIGNS),
+               sim.expected_visits(small, target, chance, sim.CLIPBOARD)],
+})
+nothing, queued, _, clipboard = options["visits"]
+saved = 1 - queued / nothing
+st.markdown(f"""
+The inquiry tested four proposals on a herd of {small}, each with {goal} pregnancies to get through.
+
+- **An orderly queue** {f"saves {saved:.0%}" if saved >= 0.005 else "saves nothing at all"}. It was a lovely queue, though.
+  Everybody said so.
+- **“Do not disturb” signs** help, even assuming Randy ignores half of them because he thinks “Disturb” is a name.
+- **A clipboard** with a list of who is already pregnant brings it down to {clipboard:,.0f}. That's
+  **{nothing - clipboard:,.0f} fewer introductions**, for the price of a clipboard.
+""")
+st.altair_chart(charts.proposals(options))
+
+# --- Closing ---
+st.header("Closing the simulation")
+st.markdown(f"""
+Randy was real. In 2014 the [papers reported]({NEWS}) that a guinea pig of that name had got in with 100 females and
+was about to become a father of 400. That's 400 Father's Day cards, from children whose names he will
+ask for every single time.
+
+I built this because Streamlit had been on my "to explore" list for over a year, and Caroline's post was the push I
+needed. In a truly randy situation it isn't only the male driving the data. The females have their own statistical
+journey, and now you can stimulate it. (Ah, crap, a typo.)
+
+I hope you had fun, because I know I did. Randy did too. Randy has asked who you are.
+""")
+
+with st.expander("The numbers, for people who don't trust pictures"):
+    table = pd.DataFrame({
+        "Average visits": mean_total, "Exact expected visits": {p: sim.expected_visits(p, target, chance) for p in populations},
+        "Quietest night": totals.groupby("Population").min(), "Busiest night": totals.groupby("Population").max(),
+        "Visits per female": per_female, "Already pregnant (%)": wasted * 100,
+    }).rename_axis("Herd")
+    st.dataframe(table.style.format({"Average visits": "{:,.0f}", "Exact expected visits": "{:,.0f}", "Quietest night": "{:,}",
+                                     "Busiest night": "{:,}", "Visits per female": "{:.1f}", "Already pregnant (%)": "{:.0f}"}))
+    st.dataframe(options.set_index("proposal").style.format("{:,.0f}"))
+
+with st.expander("How these shenanigans are coded"):
+    st.markdown("Randy picks a female at random, rolls the dice, forgets everything, and repeats. "
+                "This is one whole night, and it's the actual code that ran above:")
+    st.code(inspect.getsource(sim.simulate_matings), language="python")

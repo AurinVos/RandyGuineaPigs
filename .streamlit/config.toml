@@ -1,0 +1,12 @@
+[theme]
+base = "light"
+primaryColor = "#d6336c"
+backgroundColor = "#ffc4d3"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#2b1420"
+linkColor = "#2b1420"
+borderColor = "#2b1420"
+baseRadius = "10px"
+font = "Figtree:https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap, sans-serif"
+headingFont = "'Dela Gothic One':https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap, Impact, sans-serif"
+headingFontWeights = [400, 400, 400, 400, 400, 400]
